@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: finanzapro
+    runtime: docker
+    plan: starter
+    envVars:
+      - key: DATA_DIR
+        value: /data
+      - key: NODE_ENV
+        value: production
+    disk:
+      name: finanzapro-data
+      mountPath: /data
+      sizeGB: 1
