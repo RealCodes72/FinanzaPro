@@ -122,6 +122,14 @@ export function AppShell() {
 
   // Check session + public branding on mount
   useEffect(() => {
+    if (
+      typeof window !== "undefined" &&
+      window.location.hash.includes("type=recovery") &&
+      window.location.hash.includes("access_token=")
+    ) {
+      window.location.replace(`/reset-password${window.location.hash}`);
+      return;
+    }
     setAnchorDate(getTodayISO());
     Promise.all([fetch("/api/auth/me"), fetch("/api/settings")])
       .then(async ([authRes, setRes]) => {
