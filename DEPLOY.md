@@ -5,7 +5,7 @@ FinanzaPro usa **SQLite** (con bases de datos separadas por usuario en `DATA_DIR
 ## Paso 1: Subir el proyecto a GitHub
 
 ```powershell
-cd C:\Users\venen\OneDrive\Desktop\FinanzaPro
+cd C:\FinanzaPro
 git init
 git add .
 git commit -m "FinanzaPro v1 multi-usuario"
