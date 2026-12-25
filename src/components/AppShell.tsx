@@ -8,6 +8,7 @@ import {
   Package,
   Boxes,
   Calculator,
+  Sparkles,
   FileBarChart2,
   Settings,
   Plus,
@@ -41,6 +42,7 @@ import { BudgetsView } from "./BudgetsView";
 import { CatalogView } from "./CatalogView";
 import { SuppliesView } from "./SuppliesView";
 import { OperationsView } from "./OperationsView";
+import { AiAssistantView } from "./AiAssistantView";
 import { ReportsView } from "./ReportsView";
 import { SettingsView } from "./SettingsView";
 import { TransactionModal } from "./TransactionModal";
@@ -53,6 +55,7 @@ type TabId =
   | "operations"
   | "catalog"
   | "supplies"
+  | "ai"
   | "reports"
   | "settings";
 
@@ -67,6 +70,7 @@ const NAV_ITEMS: {
   { id: "budgets", label: "Metas y Presupuestos", icon: Target },
   { id: "catalog", label: "Catálogo", icon: Package },
   { id: "supplies", label: "Insumos", icon: Boxes },
+  { id: "ai", label: "Asistente IA", icon: Sparkles },
   { id: "reports", label: "Reportes", icon: FileBarChart2 },
   { id: "settings", label: "Ajustes", icon: Settings },
 ];
@@ -565,6 +569,15 @@ export function AppShell() {
             />
           )}
 
+          {activeTab === "ai" && (
+            <AiAssistantView
+              granularity={granularity}
+              anchorDate={anchorDate || getTodayISO()}
+              rangeLabel={stats?.rangeLabel || "Período actual"}
+              settings={settings}
+            />
+          )}
+
           {activeTab === "reports" && (
             <ReportsView
               transactions={transactions}
@@ -610,6 +623,8 @@ export function AppShell() {
                   ? "Metas"
                   : item.id === "operations"
                   ? "Caja"
+                  : item.id === "ai"
+                  ? "IA"
                   : item.label}
               </span>
             </button>

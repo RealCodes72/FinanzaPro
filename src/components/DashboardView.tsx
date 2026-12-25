@@ -19,6 +19,7 @@ import {
   X,
   Clock,
   Receipt,
+  Sparkles,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -435,9 +436,20 @@ export function DashboardView({
           <span>Período activo:</span>
           <strong className="text-slate-900">{stats.rangeLabel}</strong>
         </div>
-        <span className="text-xs text-slate-500">
-          {stats.transactionCount} movimiento{stats.transactionCount === 1 ? "" : "s"} en este período
-        </span>
+        <div className="flex items-center gap-3">
+          <span className="text-xs text-slate-500">
+            {stats.transactionCount} movimiento{stats.transactionCount === 1 ? "" : "s"} en este período
+          </span>
+          <button
+            type="button"
+            onClick={() => onNavigate("ai")}
+            style={{ backgroundColor: primaryColor }}
+            className="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90 transition shadow-xs"
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            Analizar con Gemini IA
+          </button>
+        </div>
       </div>
 
       {/* Budget Alerts Banner */}
