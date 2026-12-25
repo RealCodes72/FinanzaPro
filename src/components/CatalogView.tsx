@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { Package, Users, Plus, Trash2, Mail, Phone, Boxes, X, Check } from "lucide-react";
+import { DockIcon, SPRING_SNAPPY } from "./MotionPrimitives";
 import type {
   AppSettings,
   Client,
@@ -181,31 +183,60 @@ export function CatalogView({
 
   return (
     <div className="space-y-6">
-      {/* Sub-tabs */}
-      <div className="inline-flex rounded-xl bg-white p-1 border border-slate-200 shadow-xs">
+      {/* Sub-tabs (Shared Element + Glass Blur) */}
+      <div className="inline-flex rounded-xl glass-surface p-1 border border-white/80 shadow-xs">
         <button
           onClick={() => setSubTab("products")}
-          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition ${
+          className={`relative inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${
             subTab === "products"
-              ? "bg-slate-900 text-white"
+              ? "text-white"
               : "text-slate-600 hover:text-slate-900"
           }`}
         >
-          <Package className="h-4 w-4" />
-          Productos y Servicios ({products.length})
+          {subTab === "products" && (
+            <motion.span
+              layoutId="catalog-subtab-pill"
+              transition={SPRING_SNAPPY}
+              className="absolute inset-0 rounded-lg bg-slate-900 shadow-sm"
+            />
+          )}
+          <DockIcon className="relative z-10" scale={1.25}>
+            <Package className="h-4 w-4" />
+          </DockIcon>
+          <span className="relative z-10">
+            Productos y Servicios ({products.length})
+          </span>
         </button>
         <button
           onClick={() => setSubTab("clients")}
-          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition ${
+          className={`relative inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${
             subTab === "clients"
-              ? "bg-slate-900 text-white"
+              ? "text-white"
               : "text-slate-600 hover:text-slate-900"
           }`}
         >
-          <Users className="h-4 w-4" />
-          Clientes ({clients.length})
+          {subTab === "clients" && (
+            <motion.span
+              layoutId="catalog-subtab-pill"
+              transition={SPRING_SNAPPY}
+              className="absolute inset-0 rounded-lg bg-slate-900 shadow-sm"
+            />
+          )}
+          <DockIcon className="relative z-10" scale={1.25}>
+            <Users className="h-4 w-4" />
+          </DockIcon>
+          <span className="relative z-10">Clientes ({clients.length})</span>
         </button>
       </div>
+
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={subTab}
+          initial={{ opacity: 0, y: 10, filter: "blur(5px)" }}
+          animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+          exit={{ opacity: 0, y: -6, filter: "blur(3px)" }}
+          transition={{ duration: 0.2 }}
+        >
 
       {subTab === "products" ? (
         <div className="space-y-6">
@@ -618,6 +649,8 @@ export function CatalogView({
           </div>
         </div>
       )}
+        </motion.div>
+      </AnimatePresence>
     </div>
   );
 }

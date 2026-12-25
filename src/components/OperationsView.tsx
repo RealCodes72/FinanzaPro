@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   Calculator,
   Repeat,
@@ -23,6 +24,7 @@ import type {
   TransactionType,
 } from "@/lib/types";
 import { formatCurrency, formatMonthLabel, getTodayISO } from "@/lib/format";
+import { DockIcon, SPRING_SNAPPY } from "./MotionPrimitives";
 
 interface OperationsViewProps {
   activeMonth: string;
@@ -234,42 +236,75 @@ export function OperationsView({
 
   return (
     <div className="space-y-6">
-      {/* Sub-tab switcher */}
+      {/* Sub-tab switcher (Shared Element + Glass Blur) */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex rounded-xl bg-white p-1 border border-slate-200/80 shadow-xs">
+        <div className="inline-flex rounded-xl glass-surface p-1 border border-white/80 shadow-xs">
           <button
             type="button"
             onClick={() => setSubTab("closing")}
-            style={subTab === "closing" ? { backgroundColor: primaryColor } : undefined}
-            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition ${
+            className={`relative inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-colors ${
               subTab === "closing"
-                ? "text-white shadow-xs"
+                ? "text-white"
                 : "text-slate-600 hover:text-slate-900"
             }`}
           >
-            <Calculator className="h-4 w-4" />
-            Cierre de Caja Diario
+            {subTab === "closing" && (
+              <motion.span
+                layoutId="ops-subtab-pill"
+                transition={SPRING_SNAPPY}
+                style={{
+                  backgroundColor: primaryColor,
+                  boxShadow: `0 4px 14px -2px ${primaryColor}70`,
+                }}
+                className="absolute inset-0 rounded-lg"
+              />
+            )}
+            <DockIcon className="relative z-10" scale={1.25}>
+              <Calculator className="h-4 w-4" />
+            </DockIcon>
+            <span className="relative z-10">Cierre de Caja Diario</span>
           </button>
           <button
             type="button"
             onClick={() => setSubTab("recurring")}
-            style={subTab === "recurring" ? { backgroundColor: primaryColor } : undefined}
-            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition ${
+            className={`relative inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-colors ${
               subTab === "recurring"
-                ? "text-white shadow-xs"
+                ? "text-white"
                 : "text-slate-600 hover:text-slate-900"
             }`}
           >
-            <Repeat className="h-4 w-4" />
-            Gastos e Ingresos Fijos
+            {subTab === "recurring" && (
+              <motion.span
+                layoutId="ops-subtab-pill"
+                transition={SPRING_SNAPPY}
+                style={{
+                  backgroundColor: primaryColor,
+                  boxShadow: `0 4px 14px -2px ${primaryColor}70`,
+                }}
+                className="absolute inset-0 rounded-lg"
+              />
+            )}
+            <DockIcon className="relative z-10" scale={1.25}>
+              <Repeat className="h-4 w-4" />
+            </DockIcon>
+            <span className="relative z-10">Gastos e Ingresos Fijos</span>
             {pendingToApplyCount > 0 && (
-              <span className="rounded-full bg-amber-400 text-slate-950 px-1.5 py-0.5 text-[10px] font-bold">
+              <span className="relative z-10 rounded-full bg-amber-400 text-slate-950 px-1.5 py-0.5 text-[10px] font-bold">
                 {pendingToApplyCount}
               </span>
             )}
           </button>
         </div>
       </div>
+
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={subTab}
+          initial={{ opacity: 0, y: 10, filter: "blur(5px)" }}
+          animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+          exit={{ opacity: 0, y: -6, filter: "blur(3px)" }}
+          transition={{ duration: 0.2 }}
+        >
 
       {/* TAB 1: CASH CLOSING */}
       {subTab === "closing" && (
@@ -785,6 +820,8 @@ export function OperationsView({
           </div>
         </div>
       )}
+        </motion.div>
+      </AnimatePresence>
     </div>
   );
 }

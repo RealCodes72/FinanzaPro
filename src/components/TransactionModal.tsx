@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { X, ArrowDownLeft, ArrowUpRight, Plus, Check } from "lucide-react";
+import { SPRING_SNAPPY } from "./MotionPrimitives";
 import {
   type Category,
   type Client,
@@ -304,52 +306,78 @@ export function TransactionModal({
     }
   };
 
-  if (!open) return null;
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-lg rounded-2xl bg-white shadow-xl border border-slate-200 max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
-          <h2 className="text-lg font-semibold text-slate-900">
-            {editing ? "Editar movimiento" : "Nuevo movimiento"}
-          </h2>
-          <button
-            onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
-            aria-label="Cerrar"
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.18 }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-md"
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.94, y: 18, filter: "blur(6px)" }}
+            animate={{ opacity: 1, scale: 1, y: 0, filter: "blur(0px)" }}
+            exit={{ opacity: 0, scale: 0.95, y: 12, filter: "blur(4px)" }}
+            transition={SPRING_SNAPPY}
+            className="w-full max-w-lg rounded-2xl bg-white/95 backdrop-blur-xl shadow-2xl border border-white/80 max-h-[90vh] overflow-y-auto"
           >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
+            <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+              <h2 className="text-lg font-semibold text-slate-900">
+                {editing ? "Editar movimiento" : "Nuevo movimiento"}
+              </h2>
+              <button
+                onClick={onClose}
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                aria-label="Cerrar"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4 p-6">
-          {/* Type Switch */}
-          <div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1">
-            <button
-              type="button"
-              onClick={() => handleTypeChange("income")}
-              className={`flex items-center justify-center gap-2 rounded-lg py-2.5 text-sm font-semibold transition ${
-                type === "income"
-                  ? "bg-emerald-600 text-white shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              <ArrowDownLeft className="h-4 w-4" />
-              Ingreso
-            </button>
-            <button
-              type="button"
-              onClick={() => handleTypeChange("expense")}
-              className={`flex items-center justify-center gap-2 rounded-lg py-2.5 text-sm font-semibold transition ${
-                type === "expense"
-                  ? "bg-rose-600 text-white shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              <ArrowUpRight className="h-4 w-4" />
-              Gasto
-            </button>
-          </div>
+            <form onSubmit={handleSubmit} className="space-y-4 p-6">
+              {/* Type Switch with Shared Element */}
+              <div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1">
+                <button
+                  type="button"
+                  onClick={() => handleTypeChange("income")}
+                  className={`relative flex items-center justify-center gap-2 rounded-lg py-2.5 text-sm font-semibold transition-colors ${
+                    type === "income"
+                      ? "text-white"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  {type === "income" && (
+                    <motion.span
+                      layoutId="tx-modal-type-pill"
+                      transition={SPRING_SNAPPY}
+                      className="absolute inset-0 rounded-lg bg-emerald-600 shadow-sm"
+                    />
+                  )}
+                  <ArrowDownLeft className="h-4 w-4 relative z-10" />
+                  <span className="relative z-10">Ingreso</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleTypeChange("expense")}
+                  className={`relative flex items-center justify-center gap-2 rounded-lg py-2.5 text-sm font-semibold transition-colors ${
+                    type === "expense"
+                      ? "text-white"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  {type === "expense" && (
+                    <motion.span
+                      layoutId="tx-modal-type-pill"
+                      transition={SPRING_SNAPPY}
+                      className="absolute inset-0 rounded-lg bg-rose-600 shadow-sm"
+                    />
+                  )}
+                  <ArrowUpRight className="h-4 w-4 relative z-10" />
+                  <span className="relative z-10">Gasto</span>
+                </button>
+              </div>
 
           {error && (
             <div className="rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-sm text-rose-700">
@@ -775,7 +803,9 @@ export function TransactionModal({
             </button>
           </div>
         </form>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

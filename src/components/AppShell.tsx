@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import { AnimatePresence, LayoutGroup, motion } from "framer-motion";
 import {
   LayoutDashboard,
   ArrowLeftRight,
@@ -47,6 +48,7 @@ import { ReportsView } from "./ReportsView";
 import { SettingsView } from "./SettingsView";
 import { TransactionModal } from "./TransactionModal";
 import { AuthScreen } from "./AuthScreen";
+import { DockIcon, SPRING_DOCK, SPRING_SNAPPY } from "./MotionPrimitives";
 
 type TabId =
   | "dashboard"
@@ -256,19 +258,39 @@ export function AppShell() {
   const primaryColor = settings.primary_color || "#4f46e5";
 
   return (
-    <div
-      className="min-h-screen flex transition-colors duration-200"
-      style={{ backgroundColor: settings.bg_color || "#f8fafc" }}
-    >
-      {/* Desktop Sidebar */}
-      <aside
-        className={`hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 border-r transition-colors duration-200 ${
-          sidebarIsLight
-            ? "border-slate-200 text-slate-800"
-            : "border-white/10 text-slate-200"
-        }`}
-        style={{ backgroundColor: settings.sidebar_color || "#020617" }}
+    <LayoutGroup>
+      <div
+        className="min-h-screen flex transition-colors duration-300 relative overflow-x-hidden"
+        style={{ backgroundColor: settings.bg_color || "#f8fafc" }}
       >
+        {/* Ambient Expressive Glow Blobs behind frosted glass */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 overflow-hidden z-0"
+        >
+          <div
+            className="absolute -top-32 right-[10%] h-[420px] w-[420px] rounded-full blur-3xl opacity-20 transition-colors duration-500"
+            style={{ backgroundColor: primaryColor }}
+          />
+          <div
+            className="absolute top-[35%] -left-24 h-[360px] w-[360px] rounded-full blur-3xl opacity-15"
+            style={{ backgroundColor: "#10b981" }}
+          />
+          <div
+            className="absolute -bottom-32 right-[25%] h-[380px] w-[380px] rounded-full blur-3xl opacity-15"
+            style={{ backgroundColor: "#06b6d4" }}
+          />
+        </div>
+
+        {/* Desktop Sidebar */}
+        <aside
+          className={`hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 z-30 border-r backdrop-blur-xl transition-colors duration-200 ${
+            sidebarIsLight
+              ? "border-slate-200/80 text-slate-800"
+              : "border-white/10 text-slate-200"
+          }`}
+          style={{ backgroundColor: settings.sidebar_color || "#020617" }}
+        >
         <div
           className={`flex items-center gap-2.5 px-6 h-16 border-b ${
             sidebarIsLight ? "border-slate-200" : "border-white/10"
@@ -314,21 +336,42 @@ export function AppShell() {
             const Icon = item.icon;
             const active = activeTab === item.id;
             return (
-              <button
+              <motion.button
                 key={item.id}
+                type="button"
                 onClick={() => setActiveTab(item.id)}
-                style={active ? { backgroundColor: primaryColor } : undefined}
-                className={`w-full flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition ${
+                whileHover="hover"
+                whileTap={{ scale: 0.97 }}
+                className={`relative w-full flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors ${
                   active
-                    ? "text-white shadow-xs"
+                    ? "text-white"
                     : sidebarIsLight
-                    ? "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                    : "text-slate-400 hover:bg-white/10 hover:text-white"
+                    ? "text-slate-600 hover:text-slate-900"
+                    : "text-slate-400 hover:text-white"
                 }`}
               >
-                <Icon className="h-4 w-4 shrink-0" />
-                {item.label}
-              </button>
+                {active && (
+                  <motion.span
+                    layoutId="sidebar-active-pill"
+                    transition={SPRING_SNAPPY}
+                    style={{
+                      backgroundColor: primaryColor,
+                      boxShadow: `0 6px 20px -4px ${primaryColor}80`,
+                    }}
+                    className="absolute inset-0 rounded-xl"
+                  />
+                )}
+                <motion.span
+                  variants={{
+                    hover: { scale: 1.32, y: -1 },
+                  }}
+                  transition={SPRING_DOCK}
+                  className="relative z-10 inline-flex items-center justify-center shrink-0"
+                >
+                  <Icon className="h-4 w-4" />
+                </motion.span>
+                <span className="relative z-10">{item.label}</span>
+              </motion.button>
             );
           })}
         </nav>
@@ -361,9 +404,9 @@ export function AppShell() {
       </aside>
 
       {/* Main Content */}
-      <div className="flex-1 lg:pl-64 flex flex-col min-w-0 pb-20 lg:pb-0">
-        {/* Top Bar */}
-        <header className="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80 px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div className="relative z-10 flex-1 lg:pl-64 flex flex-col min-w-0 pb-24 lg:pb-0">
+        {/* Top Bar (Expressive Glass Blur) */}
+        <header className="sticky top-0 z-30 glass-bar border-b border-white/60 shadow-xs px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <div
               className="flex lg:hidden h-8 w-8 items-center justify-center rounded-lg overflow-hidden shrink-0"
@@ -390,8 +433,8 @@ export function AppShell() {
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3 flex-wrap justify-end">
-            {/* Granularity Switcher: Día | Semana | Mes | Todo */}
-            <div className="inline-flex rounded-xl bg-slate-100 p-0.5 border border-slate-200/70">
+            {/* Granularity Switcher: Día | Semana | Mes | Todo (Shared Element) */}
+            <div className="inline-flex rounded-xl bg-slate-200/60 backdrop-blur-md p-0.5 border border-white/70">
               {(
                 [
                   { id: "day", label: "Día" },
@@ -404,18 +447,24 @@ export function AppShell() {
                   key={g.id}
                   type="button"
                   onClick={() => setGranularity(g.id)}
-                  style={
+                  className={`relative rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
                     granularity === g.id
-                      ? { backgroundColor: primaryColor }
-                      : undefined
-                  }
-                  className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
-                    granularity === g.id
-                      ? "text-white shadow-xs"
+                      ? "text-white"
                       : "text-slate-600 hover:text-slate-900"
                   }`}
                 >
-                  {g.label}
+                  {granularity === g.id && (
+                    <motion.span
+                      layoutId="granularity-active-pill"
+                      transition={SPRING_SNAPPY}
+                      style={{
+                        backgroundColor: primaryColor,
+                        boxShadow: `0 4px 12px -2px ${primaryColor}70`,
+                      }}
+                      className="absolute inset-0 rounded-lg"
+                    />
+                  )}
+                  <span className="relative z-10">{g.label}</span>
                 </button>
               ))}
             </div>
@@ -505,128 +554,149 @@ export function AppShell() {
           </div>
         </header>
 
-        {/* Page Body */}
+        {/* Page Body with Crossfade + Blur Transition */}
         <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto">
-          {activeTab === "dashboard" && (
-            <DashboardView
-              stats={stats}
-              loading={loading}
-              settings={settings}
-              onNavigate={(tab) => setActiveTab(tab as TabId)}
-              onQuickAdd={openQuickAdd}
-              onRefresh={loadAll}
-            />
-          )}
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={activeTab}
+              initial={{ opacity: 0, y: 12, scale: 0.99, filter: "blur(6px)" }}
+              animate={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
+              exit={{ opacity: 0, y: -8, scale: 0.99, filter: "blur(4px)" }}
+              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            >
+              {activeTab === "dashboard" && (
+                <DashboardView
+                  stats={stats}
+                  loading={loading}
+                  settings={settings}
+                  onNavigate={(tab) => setActiveTab(tab as TabId)}
+                  onQuickAdd={openQuickAdd}
+                  onRefresh={loadAll}
+                />
+              )}
 
-          {activeTab === "transactions" && (
-            <TransactionsView
-              transactions={transactions}
-              categories={categories}
-              paymentMethods={paymentMethods}
-              settings={settings}
-              onAdd={openQuickAdd}
-              onEdit={openEdit}
-              onDelete={handleDeleteTx}
-              onToggleStatus={handleToggleTxStatus}
-            />
-          )}
+              {activeTab === "transactions" && (
+                <TransactionsView
+                  transactions={transactions}
+                  categories={categories}
+                  paymentMethods={paymentMethods}
+                  settings={settings}
+                  onAdd={openQuickAdd}
+                  onEdit={openEdit}
+                  onDelete={handleDeleteTx}
+                  onToggleStatus={handleToggleTxStatus}
+                />
+              )}
 
-          {activeTab === "operations" && (
-            <OperationsView
-              activeMonth={
-                granularity === "all"
-                  ? getTodayISO().slice(0, 7)
-                  : anchorDate.slice(0, 7)
-              }
-              anchorDate={anchorDate || getTodayISO()}
-              categories={categories}
-              paymentMethods={paymentMethods}
-              settings={settings}
-              onRefresh={loadAll}
-            />
-          )}
+              {activeTab === "operations" && (
+                <OperationsView
+                  activeMonth={
+                    granularity === "all"
+                      ? getTodayISO().slice(0, 7)
+                      : anchorDate.slice(0, 7)
+                  }
+                  anchorDate={anchorDate || getTodayISO()}
+                  categories={categories}
+                  paymentMethods={paymentMethods}
+                  settings={settings}
+                  onRefresh={loadAll}
+                />
+              )}
 
-          {activeTab === "budgets" && (
-            <BudgetsView
-              selectedMonth={
-                granularity === "all" ? "all" : anchorDate.slice(0, 7)
-              }
-              stats={stats}
-              categories={categories}
-              settings={settings}
-              onRefresh={loadAll}
-            />
-          )}
+              {activeTab === "budgets" && (
+                <BudgetsView
+                  selectedMonth={
+                    granularity === "all" ? "all" : anchorDate.slice(0, 7)
+                  }
+                  stats={stats}
+                  categories={categories}
+                  settings={settings}
+                  onRefresh={loadAll}
+                />
+              )}
 
-          {activeTab === "catalog" && (
-            <CatalogView
-              products={products}
-              clients={clients}
-              supplies={supplies}
-              settings={settings}
-              onRefresh={loadAll}
-            />
-          )}
+              {activeTab === "catalog" && (
+                <CatalogView
+                  products={products}
+                  clients={clients}
+                  supplies={supplies}
+                  settings={settings}
+                  onRefresh={loadAll}
+                />
+              )}
 
-          {activeTab === "supplies" && (
-            <SuppliesView
-              supplies={supplies}
-              paymentMethods={paymentMethods}
-              settings={settings}
-              onRefresh={loadAll}
-            />
-          )}
+              {activeTab === "supplies" && (
+                <SuppliesView
+                  supplies={supplies}
+                  paymentMethods={paymentMethods}
+                  settings={settings}
+                  onRefresh={loadAll}
+                />
+              )}
 
-          {activeTab === "ai" && (
-            <AiAssistantView
-              granularity={granularity}
-              anchorDate={anchorDate || getTodayISO()}
-              rangeLabel={stats?.rangeLabel || "Período actual"}
-              settings={settings}
-            />
-          )}
+              {activeTab === "ai" && (
+                <AiAssistantView
+                  granularity={granularity}
+                  anchorDate={anchorDate || getTodayISO()}
+                  rangeLabel={stats?.rangeLabel || "Período actual"}
+                  settings={settings}
+                />
+              )}
 
-          {activeTab === "reports" && (
-            <ReportsView
-              transactions={transactions}
-              stats={stats}
-              settings={settings}
-              selectedMonth={
-                stats?.rangeLabel ||
-                (granularity === "all" ? "all" : anchorDate.slice(0, 7))
-              }
-              onImported={loadAll}
-            />
-          )}
+              {activeTab === "reports" && (
+                <ReportsView
+                  transactions={transactions}
+                  stats={stats}
+                  settings={settings}
+                  selectedMonth={
+                    stats?.rangeLabel ||
+                    (granularity === "all" ? "all" : anchorDate.slice(0, 7))
+                  }
+                  onImported={loadAll}
+                />
+              )}
 
-          {activeTab === "settings" && (
-            <SettingsView
-              settings={settings}
-              user={user}
-              onRefresh={loadAll}
-              onPreviewTheme={handlePreviewTheme}
-              onLogout={handleLogout}
-            />
-          )}
+              {activeTab === "settings" && (
+                <SettingsView
+                  settings={settings}
+                  user={user}
+                  onRefresh={loadAll}
+                  onPreviewTheme={handlePreviewTheme}
+                  onLogout={handleLogout}
+                />
+              )}
+            </motion.div>
+          </AnimatePresence>
         </main>
       </div>
 
-      {/* Mobile Bottom Navigation */}
-      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 flex overflow-x-auto py-1.5 px-1">
+      {/* Mobile Floating Dock Navigation (Glass Blur + Shared Element + Magnification) */}
+      <nav className="lg:hidden fixed bottom-2.5 inset-x-2.5 z-40 glass-bar border border-white/80 rounded-2xl shadow-xl flex overflow-x-auto py-1.5 px-1.5 gap-0.5">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const active = activeTab === item.id;
           return (
             <button
               key={item.id}
+              type="button"
               onClick={() => setActiveTab(item.id)}
               style={active ? { color: primaryColor } : undefined}
-              className={`flex-1 min-w-[60px] flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-medium ${
+              className={`relative flex-1 min-w-[58px] flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-[10px] font-semibold transition-colors ${
                 active ? "" : "text-slate-500"
               }`}
             >
-              <Icon className="h-4 w-4" />
-              <span className="truncate max-w-[56px]">
+              {active && (
+                <motion.span
+                  layoutId="mobile-active-pill"
+                  transition={SPRING_SNAPPY}
+                  style={{ backgroundColor: `${primaryColor}18` }}
+                  className="absolute inset-0 rounded-xl"
+                />
+              )}
+              <DockIcon scale={1.32} className="relative z-10">
+                <Icon className="h-4 w-4" />
+              </DockIcon>
+              <span className="relative z-10 truncate max-w-[54px]">
                 {item.id === "budgets"
                   ? "Metas"
                   : item.id === "operations"
@@ -654,5 +724,6 @@ export function AppShell() {
         defaultType={modalDefaultType}
       />
     </div>
+    </LayoutGroup>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { motion } from "framer-motion";
 import {
   TrendingUp,
   TrendingDown,
@@ -36,6 +37,12 @@ import {
 } from "recharts";
 import type { AppSettings, DashboardStats, PeriodBreakdownRow } from "@/lib/types";
 import { formatCompactCurrency, formatCurrency, formatMonthLabel } from "@/lib/format";
+import {
+  DockIcon,
+  SPRING_DOCK,
+  StaggerContainer,
+  StaggerItem,
+} from "./MotionPrimitives";
 
 interface DashboardViewProps {
   stats: DashboardStats | null;
@@ -213,9 +220,10 @@ export function DashboardView({
     expenseLimit > 0 ? Math.round((stats.monthExpense / expenseLimit) * 100) : 0;
 
   return (
-    <div className="space-y-6">
+    <StaggerContainer className="space-y-6">
       {/* Step 1: Featured Initial Budget & Expense Limit Card (Top of Dashboard) */}
-      <div className="rounded-2xl bg-white border border-slate-200/90 shadow-xs overflow-hidden">
+      <StaggerItem>
+      <div className="rounded-2xl glass-surface border border-white/80 shadow-md overflow-hidden">
         <div
           className="px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2"
           style={{
@@ -428,6 +436,7 @@ export function DashboardView({
           )}
         </div>
       </div>
+      </StaggerItem>
 
       {/* Period Indicator Banner */}
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -554,16 +563,23 @@ export function DashboardView({
         </div>
       )}
 
-      {/* KPI Cards */}
+      {/* KPI Cards (Expressive Glass + Stagger + Hover Lift + Dock Magnification) */}
+      <StaggerItem>
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="rounded-2xl bg-white p-5 border border-slate-200/80 shadow-xs">
+        <motion.div
+          whileHover={{ y: -4, scale: 1.015 }}
+          transition={SPRING_DOCK}
+          className="rounded-2xl glass-surface p-5 border border-white/80 shadow-sm hover:shadow-md transition-shadow"
+        >
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
               Ingresos
             </span>
-            <div className="rounded-xl bg-emerald-50 p-2 text-emerald-600">
-              <TrendingUp className="h-4 w-4" />
-            </div>
+            <DockIcon scale={1.32}>
+              <div className="rounded-xl bg-emerald-500/15 p-2.5 text-emerald-600 shadow-xs">
+                <TrendingUp className="h-4 w-4" />
+              </div>
+            </DockIcon>
           </div>
           <p className="mt-3 text-2xl font-bold text-slate-900">
             {fmt(stats.totalIncome)}
@@ -582,16 +598,22 @@ export function DashboardView({
               <span className="text-slate-400">{stats.comparisonLabel}</span>
             )}
           </div>
-        </div>
+        </motion.div>
 
-        <div className="rounded-2xl bg-white p-5 border border-slate-200/80 shadow-xs">
+        <motion.div
+          whileHover={{ y: -4, scale: 1.015 }}
+          transition={SPRING_DOCK}
+          className="rounded-2xl glass-surface p-5 border border-white/80 shadow-sm hover:shadow-md transition-shadow"
+        >
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
               Gastos
             </span>
-            <div className="rounded-xl bg-rose-50 p-2 text-rose-600">
-              <TrendingDown className="h-4 w-4" />
-            </div>
+            <DockIcon scale={1.32}>
+              <div className="rounded-xl bg-rose-500/15 p-2.5 text-rose-600 shadow-xs">
+                <TrendingDown className="h-4 w-4" />
+              </div>
+            </DockIcon>
           </div>
           <p className="mt-3 text-2xl font-bold text-slate-900">
             {fmt(stats.totalExpense)}
@@ -610,16 +632,22 @@ export function DashboardView({
               <span className="text-slate-400">{stats.comparisonLabel}</span>
             )}
           </div>
-        </div>
+        </motion.div>
 
-        <div className="rounded-2xl bg-white p-5 border border-slate-200/80 shadow-xs">
+        <motion.div
+          whileHover={{ y: -4, scale: 1.015 }}
+          transition={SPRING_DOCK}
+          className="rounded-2xl glass-surface p-5 border border-white/80 shadow-sm hover:shadow-md transition-shadow"
+        >
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
               Balance Neto
             </span>
-            <div className="rounded-xl bg-indigo-50 p-2 text-indigo-600">
-              <Wallet className="h-4 w-4" />
-            </div>
+            <DockIcon scale={1.32}>
+              <div className="rounded-xl bg-indigo-500/15 p-2.5 text-indigo-600 shadow-xs">
+                <Wallet className="h-4 w-4" />
+              </div>
+            </DockIcon>
           </div>
           <p
             className={`mt-3 text-2xl font-bold ${
@@ -644,16 +672,22 @@ export function DashboardView({
               </span>
             )}
           </div>
-        </div>
+        </motion.div>
 
-        <div className="rounded-2xl bg-white p-5 border border-slate-200/80 shadow-xs">
+        <motion.div
+          whileHover={{ y: -4, scale: 1.015 }}
+          transition={SPRING_DOCK}
+          className="rounded-2xl glass-surface p-5 border border-white/80 shadow-sm hover:shadow-md transition-shadow"
+        >
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
               Margen de Ganancia
             </span>
-            <div className="rounded-xl bg-violet-50 p-2 text-violet-600">
-              <Percent className="h-4 w-4" />
-            </div>
+            <DockIcon scale={1.32}>
+              <div className="rounded-xl bg-violet-500/15 p-2.5 text-violet-600 shadow-xs">
+                <Percent className="h-4 w-4" />
+              </div>
+            </DockIcon>
           </div>
           <p
             className={`mt-3 text-2xl font-bold ${
@@ -669,8 +703,9 @@ export function DashboardView({
           <p className="mt-1 text-xs text-slate-500">
             {stats.transactionCount} movimientos registrados
           </p>
-        </div>
+        </motion.div>
       </div>
+      </StaggerItem>
 
       {/* Main Charts Row */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -1190,6 +1225,6 @@ export function DashboardView({
           </div>
         )}
       </div>
-    </div>
+    </StaggerContainer>
   );
 }
