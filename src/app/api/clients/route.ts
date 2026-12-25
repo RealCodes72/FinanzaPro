@@ -5,19 +5,36 @@ export async function GET() {
   try {
     const tenant = await requireTenant();
     if (!tenant.ok) return tenant.response;
-    const { db } = tenant;
-    const rows = db
-      .prepare(
-        `SELECT cl.*,
-          COALESCE(SUM(CASE WHEN t.type = 'income' THEN t.amount ELSE 0 END), 0) as total_billed,
-          COUNT(t.id) as tx_count
-         FROM clients cl
-         LEFT JOIN transactions t ON t.client_id = cl.id
-         GROUP BY cl.id
-         ORDER BY cl.name ASC`
-      )
-      .all();
-    return NextResponse.json(rows);
+
+    const [{ data: clients }, { data: txs }] = await Promise.all([
+      tenant.sb
+        .from("clients")
+        .select("*")
+        .eq("user_id", tenant.userId)
+        .order("name", { ascending: true }),
+      tenant.sb
+        .from("transactions")
+        .select("client_id, amount, type")
+        .eq("user_id", tenant.userId)
+        .eq("type", "income")
+        .not("client_id", "is", null),
+    ]);
+
+    const statsMap = new Map<number, { total_billed: number; tx_count: number }>();
+    for (const t of txs || []) {
+      const cid = Number(t.client_id);
+      const cur = statsMap.get(cid) || { total_billed: 0, tx_count: 0 };
+      cur.total_billed += Number(t.amount || 0);
+      cur.tx_count += 1;
+      statsMap.set(cid, cur);
+    }
+
+    const result = (clients || []).map((c) => {
+      const st = statsMap.get(Number(c.id)) || { total_billed: 0, tx_count: 0 };
+      return { ...c, ...st };
+    });
+
+    return NextResponse.json(result);
   } catch (error) {
     console.error("GET /api/clients error:", error);
     return NextResponse.json(
@@ -31,7 +48,7 @@ export async function POST(req: NextRequest) {
   try {
     const tenant = await requireTenant();
     if (!tenant.ok) return tenant.response;
-    const { db } = tenant;
+
     const body = await req.json();
     const name = String(body.name || "").trim();
     if (!name) {
@@ -41,20 +58,19 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const res = db
-      .prepare(
-        "INSERT INTO clients (name, email, phone, notes) VALUES (?, ?, ?, ?)"
-      )
-      .run(
+    const { data: created, error } = await tenant.sb
+      .from("clients")
+      .insert({
+        user_id: tenant.userId,
         name,
-        String(body.email || ""),
-        String(body.phone || ""),
-        String(body.notes || "")
-      );
+        email: String(body.email || ""),
+        phone: String(body.phone || ""),
+        notes: String(body.notes || ""),
+      })
+      .select("*")
+      .single();
 
-    const created = db
-      .prepare("SELECT * FROM clients WHERE id = ?")
-      .get(Number(res.lastInsertRowid));
+    if (error) throw error;
     return NextResponse.json(created, { status: 201 });
   } catch (error) {
     console.error("POST /api/clients error:", error);

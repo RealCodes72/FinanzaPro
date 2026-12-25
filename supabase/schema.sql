@@ -1,0 +1,165 @@
+-- FinanzaPro — Esquema PostgreSQL para Supabase (Multi-usuario)
+-- Copia y pega todo este script en: Supabase -> SQL Editor -> New query -> Run
+
+CREATE TABLE IF NOT EXISTS users (
+  id BIGSERIAL PRIMARY KEY,
+  username TEXT NOT NULL UNIQUE,
+  display_name TEXT NOT NULL DEFAULT '',
+  password_hash TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS sessions (
+  token TEXT PRIMARY KEY,
+  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  expires_at TIMESTAMPTZ NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS settings (
+  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  key TEXT NOT NULL,
+  value TEXT NOT NULL,
+  PRIMARY KEY (user_id, key)
+);
+
+CREATE TABLE IF NOT EXISTS payment_methods (
+  id BIGSERIAL PRIMARY KEY,
+  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  UNIQUE(user_id, name)
+);
+
+CREATE TABLE IF NOT EXISTS categories (
+  id BIGSERIAL PRIMARY KEY,
+  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  type TEXT NOT NULL CHECK(type IN ('income', 'expense')),
+  color TEXT NOT NULL DEFAULT '#3b82f6',
+  monthly_budget DOUBLE PRECISION NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS clients (
+  id BIGSERIAL PRIMARY KEY,
+  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  email TEXT NOT NULL DEFAULT '',
+  phone TEXT NOT NULL DEFAULT '',
+  notes TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS products (
+  id BIGSERIAL PRIMARY KEY,
+  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  type TEXT NOT NULL CHECK(type IN ('product', 'service')) DEFAULT 'product',
+  price DOUBLE PRECISION NOT NULL DEFAULT 0,
+  cost DOUBLE PRECISION NOT NULL DEFAULT 0,
+  sku TEXT NOT NULL DEFAULT '',
+  active INTEGER NOT NULL DEFAULT 1,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS supplies (
+  id BIGSERIAL PRIMARY KEY,
+  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  unit TEXT NOT NULL DEFAULT 'unidad',
+  stock DOUBLE PRECISION NOT NULL DEFAULT 0,
+  min_stock DOUBLE PRECISION NOT NULL DEFAULT 0,
+  unit_cost DOUBLE PRECISION NOT NULL DEFAULT 0,
+  supplier TEXT NOT NULL DEFAULT '',
+  notes TEXT NOT NULL DEFAULT '',
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS product_supplies (
+  id BIGSERIAL PRIMARY KEY,
+  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  product_id BIGINT NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+  supply_id BIGINT NOT NULL REFERENCES supplies(id) ON DELETE CASCADE,
+  quantity DOUBLE PRECISION NOT NULL DEFAULT 1,
+  UNIQUE(product_id, supply_id)
+);
+
+CREATE TABLE IF NOT EXISTS transactions (
+  id BIGSERIAL PRIMARY KEY,
+  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  type TEXT NOT NULL CHECK(type IN ('income', 'expense')),
+  amount DOUBLE PRECISION NOT NULL,
+  date TEXT NOT NULL,
+  category_id BIGINT REFERENCES categories(id) ON DELETE SET NULL,
+  payment_method TEXT NOT NULL DEFAULT 'Transferencia',
+  description TEXT NOT NULL DEFAULT '',
+  notes TEXT NOT NULL DEFAULT '',
+  client_id BIGINT REFERENCES clients(id) ON DELETE SET NULL,
+  product_id BIGINT REFERENCES products(id) ON DELETE SET NULL,
+  quantity INTEGER NOT NULL DEFAULT 1,
+  status TEXT NOT NULL DEFAULT 'paid' CHECK(status IN ('paid', 'pending')),
+  due_date TEXT NOT NULL DEFAULT '',
+  has_iva INTEGER NOT NULL DEFAULT 0,
+  iva_amount DOUBLE PRECISION NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_transactions_user_date ON transactions(user_id, date);
+CREATE INDEX IF NOT EXISTS idx_transactions_user_type ON transactions(user_id, type);
+
+CREATE TABLE IF NOT EXISTS supply_history (
+  id BIGSERIAL PRIMARY KEY,
+  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  supply_id BIGINT NOT NULL REFERENCES supplies(id) ON DELETE CASCADE,
+  action TEXT NOT NULL CHECK(action IN ('initial', 'purchase', 'use', 'adjustment')),
+  quantity DOUBLE PRECISION NOT NULL,
+  stock_before DOUBLE PRECISION NOT NULL,
+  stock_after DOUBLE PRECISION NOT NULL,
+  unit_cost DOUBLE PRECISION NOT NULL DEFAULT 0,
+  total_cost DOUBLE PRECISION NOT NULL DEFAULT 0,
+  notes TEXT NOT NULL DEFAULT '',
+  date TEXT NOT NULL DEFAULT TO_CHAR(NOW(), 'YYYY-MM-DD'),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_supply_history_user_supply ON supply_history(user_id, supply_id);
+
+CREATE TABLE IF NOT EXISTS goals (
+  id BIGSERIAL PRIMARY KEY,
+  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  month TEXT NOT NULL,
+  initial_budget DOUBLE PRECISION NOT NULL DEFAULT 0,
+  income_target DOUBLE PRECISION NOT NULL DEFAULT 0,
+  expense_limit DOUBLE PRECISION NOT NULL DEFAULT 0,
+  savings_target DOUBLE PRECISION NOT NULL DEFAULT 0,
+  notes TEXT NOT NULL DEFAULT '',
+  UNIQUE(user_id, month)
+);
+
+CREATE TABLE IF NOT EXISTS recurring_items (
+  id BIGSERIAL PRIMARY KEY,
+  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  type TEXT NOT NULL CHECK(type IN ('income', 'expense')) DEFAULT 'expense',
+  amount DOUBLE PRECISION NOT NULL DEFAULT 0,
+  category_id BIGINT REFERENCES categories(id) ON DELETE SET NULL,
+  payment_method TEXT NOT NULL DEFAULT 'Transferencia',
+  day_of_month INTEGER NOT NULL DEFAULT 1,
+  notes TEXT NOT NULL DEFAULT '',
+  active INTEGER NOT NULL DEFAULT 1,
+  last_applied_month TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS cash_closings (
+  id BIGSERIAL PRIMARY KEY,
+  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  date TEXT NOT NULL,
+  expected_cash DOUBLE PRECISION NOT NULL DEFAULT 0,
+  actual_cash DOUBLE PRECISION NOT NULL DEFAULT 0,
+  expected_bank DOUBLE PRECISION NOT NULL DEFAULT 0,
+  actual_bank DOUBLE PRECISION NOT NULL DEFAULT 0,
+  difference DOUBLE PRECISION NOT NULL DEFAULT 0,
+  notes TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE(user_id, date)
+);

@@ -6,26 +6,19 @@ export async function PUT(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { id } = await context.params;
     const tenant = await requireTenant();
     if (!tenant.ok) return tenant.response;
-    const { db } = tenant;
+
+    const { id } = await context.params;
+    const supplyId = Number(id);
     const body = await req.json();
 
-    const current = db
-      .prepare("SELECT * FROM supplies WHERE id = ?")
-      .get(Number(id)) as
-      | {
-          id: number;
-          name: string;
-          unit: string;
-          stock: number;
-          min_stock: number;
-          unit_cost: number;
-          supplier: string;
-          notes: string;
-        }
-      | undefined;
+    const { data: current } = await tenant.sb
+      .from("supplies")
+      .select("*")
+      .eq("id", supplyId)
+      .eq("user_id", tenant.userId)
+      .maybeSingle();
 
     if (!current) {
       return NextResponse.json(
@@ -34,7 +27,6 @@ export async function PUT(
       );
     }
 
-    // Handle quick stock adjustment (+ purchase or - usage)
     if (body.action === "purchase" || body.action === "use") {
       const qty = Math.max(0, Number(body.quantity || 0));
       if (qty <= 0) {
@@ -47,12 +39,12 @@ export async function PUT(
       const newUnitCost =
         body.action === "purchase" && body.unit_cost !== undefined
           ? Math.max(0, Number(body.unit_cost))
-          : current.unit_cost;
+          : Number(current.unit_cost);
 
       const newStock =
         body.action === "purchase"
-          ? current.stock + qty
-          : Math.max(0, current.stock - qty);
+          ? Number(current.stock) + qty
+          : Math.max(0, Number(current.stock) - qty);
 
       const date =
         typeof body.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.date)
@@ -68,111 +60,113 @@ export async function PUT(
 
       const historyNote = String(body.notes || "").trim();
 
-      db.prepare(
-        "UPDATE supplies SET stock = ?, unit_cost = ?, updated_at = datetime('now') WHERE id = ?"
-      ).run(newStock, newUnitCost, Number(id));
+      const { data: updated } = await tenant.sb
+        .from("supplies")
+        .update({
+          stock: newStock,
+          unit_cost: newUnitCost,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", supplyId)
+        .eq("user_id", tenant.userId)
+        .select("*")
+        .single();
 
-      db.prepare(
-        `INSERT INTO supply_history
-          (supply_id, action, quantity, stock_before, stock_after, unit_cost, total_cost, notes, date)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      ).run(
-        Number(id),
-        body.action,
-        body.action === "purchase" ? qty : -qty,
-        current.stock,
-        newStock,
-        newUnitCost,
-        totalCost,
-        historyNote,
-        date
-      );
+      await tenant.sb.from("supply_history").insert({
+        user_id: tenant.userId,
+        supply_id: supplyId,
+        action: body.action,
+        quantity: body.action === "purchase" ? qty : -qty,
+        stock_before: Number(current.stock),
+        stock_after: newStock,
+        unit_cost: newUnitCost,
+        total_cost: totalCost,
+        notes: historyNote,
+        date,
+      });
 
-      // Optionally record expense transaction on purchase
-      if (body.action === "purchase" && body.record_expense) {
-        const totalExpense = totalCost;
+      if (body.action === "purchase" && body.record_expense && totalCost > 0) {
+        const { data: cats } = await tenant.sb
+          .from("categories")
+          .select("id, name")
+          .eq("user_id", tenant.userId)
+          .eq("type", "expense");
+        const cat = (cats || []).find((c) =>
+          c.name.toLowerCase().includes("insumo")
+        );
 
-        if (totalExpense > 0) {
-          const cat = db
-            .prepare(
-              "SELECT id FROM categories WHERE type = 'expense' AND LOWER(name) LIKE '%insumo%' LIMIT 1"
-            )
-            .get() as { id: number } | undefined;
-
-          db.prepare(
-            `INSERT INTO transactions
-              (type, amount, date, category_id, payment_method, description, notes, quantity)
-             VALUES ('expense', ?, ?, ?, ?, ?, ?, 1)`
-          ).run(
-            totalExpense,
-            date,
-            cat?.id ?? null,
-            String(body.payment_method || "Transferencia"),
-            `Compra de insumo: ${current.name} (${qty} ${current.unit})`,
-            historyNote || (current.supplier ? `Proveedor: ${current.supplier}` : "")
-          );
-        }
+        await tenant.sb.from("transactions").insert({
+          user_id: tenant.userId,
+          type: "expense",
+          amount: totalCost,
+          date,
+          category_id: cat?.id ?? null,
+          payment_method: String(body.payment_method || "Transferencia"),
+          description: `Compra insumo: ${current.name} (${qty} ${current.unit})`,
+          notes: historyNote || (current.supplier ? `Proveedor: ${current.supplier}` : ""),
+          quantity: 1,
+          status: "paid",
+        });
       }
 
-      const updated = db
-        .prepare("SELECT * FROM supplies WHERE id = ?")
-        .get(Number(id));
       return NextResponse.json(updated);
     }
 
-    // Standard full update
+    // Standard full edit
     const name =
-      body.name !== undefined ? String(body.name).trim() : current.name;
-    if (!name) {
-      return NextResponse.json(
-        { error: "El nombre del insumo es obligatorio" },
-        { status: 400 }
-      );
-    }
-
-    const updatedStock =
-      body.stock !== undefined ? Math.max(0, Number(body.stock)) : current.stock;
-    const updatedCost =
-      body.unit_cost !== undefined
-        ? Math.max(0, Number(body.unit_cost))
-        : current.unit_cost;
-
-    db.prepare(
-      `UPDATE supplies
-       SET name = ?, unit = ?, stock = ?, min_stock = ?, unit_cost = ?, supplier = ?, notes = ?, updated_at = datetime('now')
-       WHERE id = ?`
-    ).run(
-      name,
-      body.unit !== undefined ? String(body.unit).trim() || "unidad" : current.unit,
-      updatedStock,
+      body.name !== undefined ? String(body.name).trim() || current.name : current.name;
+    const unit =
+      body.unit !== undefined ? String(body.unit).trim() || current.unit : current.unit;
+    const stock =
+      body.stock !== undefined ? Math.max(0, Number(body.stock || 0)) : Number(current.stock);
+    const minStock =
       body.min_stock !== undefined
-        ? Math.max(0, Number(body.min_stock))
-        : current.min_stock,
-      updatedCost,
-      body.supplier !== undefined ? String(body.supplier).trim() : current.supplier,
-      body.notes !== undefined ? String(body.notes).trim() : current.notes,
-      Number(id)
-    );
+        ? Math.max(0, Number(body.min_stock || 0))
+        : Number(current.min_stock);
+    const unitCost =
+      body.unit_cost !== undefined
+        ? Math.max(0, Number(body.unit_cost || 0))
+        : Number(current.unit_cost);
+    const supplier =
+      body.supplier !== undefined ? String(body.supplier).trim() : current.supplier;
+    const notes =
+      body.notes !== undefined ? String(body.notes).trim() : current.notes;
 
-    if (updatedStock !== current.stock) {
-      db.prepare(
-        `INSERT INTO supply_history
-          (supply_id, action, quantity, stock_before, stock_after, unit_cost, total_cost, notes, date)
-         VALUES (?, 'adjustment', ?, ?, ?, ?, 0, ?, ?)`
-      ).run(
-        Number(id),
-        updatedStock - current.stock,
-        current.stock,
-        updatedStock,
-        updatedCost,
-        "Ajuste manual de stock",
-        new Date().toISOString().slice(0, 10)
-      );
+    const { data: updated, error } = await tenant.sb
+      .from("supplies")
+      .update({
+        name,
+        unit,
+        stock,
+        min_stock: minStock,
+        unit_cost: unitCost,
+        supplier,
+        notes,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", supplyId)
+      .eq("user_id", tenant.userId)
+      .select("*")
+      .single();
+
+    if (error) throw error;
+
+    if (stock !== Number(current.stock)) {
+      const diff = stock - Number(current.stock);
+      await tenant.sb.from("supply_history").insert({
+        user_id: tenant.userId,
+        supply_id: supplyId,
+        action: "adjustment",
+        quantity: diff,
+        stock_before: Number(current.stock),
+        stock_after: stock,
+        unit_cost: unitCost,
+        total_cost: 0,
+        notes: "Ajuste manual de stock",
+        date: new Date().toISOString().slice(0, 10),
+      });
     }
 
-    const updated = db
-      .prepare("SELECT * FROM supplies WHERE id = ?")
-      .get(Number(id));
     return NextResponse.json(updated);
   } catch (error) {
     console.error("PUT /api/supplies/[id] error:", error);
@@ -188,11 +182,16 @@ export async function DELETE(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { id } = await context.params;
     const tenant = await requireTenant();
     if (!tenant.ok) return tenant.response;
-    const { db } = tenant;
-    db.prepare("DELETE FROM supplies WHERE id = ?").run(Number(id));
+
+    const { id } = await context.params;
+    await tenant.sb
+      .from("supplies")
+      .delete()
+      .eq("id", Number(id))
+      .eq("user_id", tenant.userId);
+
     return NextResponse.json({ ok: true });
   } catch (error) {
     console.error("DELETE /api/supplies/[id] error:", error);

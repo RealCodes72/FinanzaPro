@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
-import { getUserDb, seedDefaultCategories, seedDemoData } from "@/lib/db";
+import { getSupabase, seedUserDefaults, seedUserDemoData } from "@/lib/supabase";
 import { requireTenant } from "@/lib/tenant";
 
 const DEFAULT_MAP: Record<string, string> = {
@@ -20,14 +20,17 @@ export async function GET() {
       return NextResponse.json(DEFAULT_MAP);
     }
 
-    const db = getUserDb(user.id);
-    const rows = db.prepare("SELECT key, value FROM settings").all() as {
-      key: string;
-      value: string;
-    }[];
+    const sb = getSupabase();
+    const { data: rows } = await sb
+      .from("settings")
+      .select("key, value")
+      .eq("user_id", user.id);
+
     const map: Record<string, string> = { ...DEFAULT_MAP };
-    for (const r of rows) {
-      map[r.key] = r.value;
+    for (const r of rows || []) {
+      if (r.key !== "logo_data") {
+        map[r.key] = r.value;
+      }
     }
     return NextResponse.json(map);
   } catch (error) {
@@ -43,39 +46,53 @@ export async function PUT(req: NextRequest) {
   try {
     const tenant = await requireTenant();
     if (!tenant.ok) return tenant.response;
-    const { db } = tenant;
+    const { sb, userId } = tenant;
 
     const body = await req.json();
-    const upsert = db.prepare(
-      "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
-    );
+    const updates: { user_id: number; key: string; value: string }[] = [];
 
     if (typeof body.business_name === "string") {
-      upsert.run("business_name", body.business_name.trim() || "Mi Emprendimiento");
+      updates.push({
+        user_id: userId,
+        key: "business_name",
+        value: body.business_name.trim() || "Mi Emprendimiento",
+      });
     }
     if (typeof body.currency === "string") {
-      upsert.run("currency", body.currency);
+      updates.push({ user_id: userId, key: "currency", value: body.currency });
     }
     if (typeof body.locale === "string") {
-      upsert.run("locale", body.locale);
+      updates.push({ user_id: userId, key: "locale", value: body.locale });
     }
     if (
       typeof body.primary_color === "string" &&
       /^#[0-9a-fA-F]{6}$/.test(body.primary_color)
     ) {
-      upsert.run("primary_color", body.primary_color);
+      updates.push({
+        user_id: userId,
+        key: "primary_color",
+        value: body.primary_color,
+      });
     }
     if (
       typeof body.sidebar_color === "string" &&
       /^#[0-9a-fA-F]{6}$/.test(body.sidebar_color)
     ) {
-      upsert.run("sidebar_color", body.sidebar_color);
+      updates.push({
+        user_id: userId,
+        key: "sidebar_color",
+        value: body.sidebar_color,
+      });
     }
     if (
       typeof body.bg_color === "string" &&
       /^#[0-9a-fA-F]{6}$/.test(body.bg_color)
     ) {
-      upsert.run("bg_color", body.bg_color);
+      updates.push({ user_id: userId, key: "bg_color", value: body.bg_color });
+    }
+
+    if (updates.length > 0) {
+      await sb.from("settings").upsert(updates, { onConflict: "user_id,key" });
     }
 
     return GET();
@@ -92,33 +109,33 @@ export async function POST(req: NextRequest) {
   try {
     const tenant = await requireTenant();
     if (!tenant.ok) return tenant.response;
-    const { db } = tenant;
+    const { sb, userId } = tenant;
 
     const body = await req.json();
 
     if (body.action === "clear_data") {
-      db.exec(`
-        DELETE FROM transactions;
-        DELETE FROM goals;
-        DELETE FROM clients;
-        DELETE FROM products;
-        DELETE FROM supplies;
-        DELETE FROM recurring_items;
-        DELETE FROM cash_closings;
-      `);
+      await Promise.all([
+        sb.from("transactions").delete().eq("user_id", userId),
+        sb.from("goals").delete().eq("user_id", userId),
+        sb.from("clients").delete().eq("user_id", userId),
+        sb.from("products").delete().eq("user_id", userId),
+        sb.from("supplies").delete().eq("user_id", userId),
+        sb.from("recurring_items").delete().eq("user_id", userId),
+        sb.from("cash_closings").delete().eq("user_id", userId),
+      ]);
       return NextResponse.json({ ok: true, message: "Datos eliminados" });
     }
 
     if (body.action === "load_demo") {
-      db.exec(`
-        DELETE FROM transactions;
-        DELETE FROM goals;
-        DELETE FROM clients;
-        DELETE FROM products;
-        DELETE FROM categories;
-      `);
-      seedDefaultCategories(db);
-      seedDemoData(db);
+      await Promise.all([
+        sb.from("transactions").delete().eq("user_id", userId),
+        sb.from("goals").delete().eq("user_id", userId),
+        sb.from("clients").delete().eq("user_id", userId),
+        sb.from("products").delete().eq("user_id", userId),
+        sb.from("categories").delete().eq("user_id", userId),
+      ]);
+      await seedUserDefaults(userId);
+      await seedUserDemoData(userId);
       return NextResponse.json({ ok: true, message: "Datos de ejemplo cargados" });
     }
 

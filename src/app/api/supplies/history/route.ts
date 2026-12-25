@@ -6,31 +6,38 @@ export async function GET(req: NextRequest) {
   try {
     const tenant = await requireTenant();
     if (!tenant.ok) return tenant.response;
-    const { db } = tenant;
+
+    let query = tenant.sb
+      .from("supply_history")
+      .select("*")
+      .eq("user_id", tenant.userId)
+      .order("date", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(200);
 
     if (supplyId) {
-      const rows = db
-        .prepare(
-          `SELECT h.*, s.name as supply_name, s.unit as supply_unit
-           FROM supply_history h
-           INNER JOIN supplies s ON s.id = h.supply_id
-           WHERE h.supply_id = ?
-           ORDER BY h.date DESC, h.id DESC`
-        )
-        .all(Number(supplyId));
-      return NextResponse.json(rows);
+      query = query.eq("supply_id", Number(supplyId));
     }
 
-    const rows = db
-      .prepare(
-        `SELECT h.*, s.name as supply_name, s.unit as supply_unit
-         FROM supply_history h
-         INNER JOIN supplies s ON s.id = h.supply_id
-         ORDER BY h.date DESC, h.id DESC
-         LIMIT 200`
-      )
-      .all();
-    return NextResponse.json(rows);
+    const [{ data: rows }, { data: supplies }] = await Promise.all([
+      query,
+      tenant.sb
+        .from("supplies")
+        .select("id, name, unit")
+        .eq("user_id", tenant.userId),
+    ]);
+
+    const supMap = new Map((supplies || []).map((s) => [Number(s.id), s]));
+    const enriched = (rows || []).map((r) => {
+      const s = supMap.get(Number(r.supply_id));
+      return {
+        ...r,
+        supply_name: s?.name || "",
+        supply_unit: s?.unit || "",
+      };
+    });
+
+    return NextResponse.json(enriched);
   } catch (error) {
     console.error("GET /api/supplies/history error:", error);
     return NextResponse.json(

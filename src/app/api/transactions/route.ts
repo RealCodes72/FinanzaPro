@@ -6,70 +6,76 @@ export async function GET(req: NextRequest) {
   try {
     const tenant = await requireTenant();
     if (!tenant.ok) return tenant.response;
-    const { db } = tenant;
-    const month = searchParams.get("month"); // YYYY-MM or "all"
-    const start = searchParams.get("start"); // YYYY-MM-DD
-    const end = searchParams.get("end"); // YYYY-MM-DD
-    const type = searchParams.get("type"); // income | expense | all
-    const status = searchParams.get("status"); // paid | pending | all
+
+    const month = searchParams.get("month");
+    const start = searchParams.get("start");
+    const end = searchParams.get("end");
+    const type = searchParams.get("type");
+    const status = searchParams.get("status");
     const categoryId = searchParams.get("category_id");
     const paymentMethod = searchParams.get("payment_method");
-    const search = searchParams.get("search")?.trim();
+    const search = searchParams.get("search")?.trim().toLowerCase();
 
-    const conditions: string[] = [];
-    const params: (string | number)[] = [];
+    let query = tenant.sb
+      .from("transactions")
+      .select("*")
+      .eq("user_id", tenant.userId)
+      .order("date", { ascending: false })
+      .order("id", { ascending: false });
 
     if (start && end) {
-      conditions.push("t.date >= ? AND t.date <= ?");
-      params.push(start, end);
+      query = query.gte("date", start).lte("date", end);
     } else if (month && month !== "all") {
-      conditions.push("substr(t.date, 1, 7) = ?");
-      params.push(month);
+      query = query.gte("date", `${month}-01`).lte("date", `${month}-31`);
     }
-    if (type && (type === "income" || type === "expense")) {
-      conditions.push("t.type = ?");
-      params.push(type);
+    if (type === "income" || type === "expense") {
+      query = query.eq("type", type);
     }
-    if (status && (status === "paid" || status === "pending")) {
-      conditions.push("t.status = ?");
-      params.push(status);
+    if (status === "paid" || status === "pending") {
+      query = query.eq("status", status);
     }
     if (categoryId && categoryId !== "all") {
-      conditions.push("t.category_id = ?");
-      params.push(Number(categoryId));
+      query = query.eq("category_id", Number(categoryId));
     }
     if (paymentMethod && paymentMethod !== "all") {
-      conditions.push("t.payment_method = ?");
-      params.push(paymentMethod);
+      query = query.eq("payment_method", paymentMethod);
     }
+
+    const [{ data: txs }, { data: cats }, { data: clients }, { data: products }] =
+      await Promise.all([
+        query,
+        tenant.sb
+          .from("categories")
+          .select("id, name, color")
+          .eq("user_id", tenant.userId),
+        tenant.sb.from("clients").select("id, name").eq("user_id", tenant.userId),
+        tenant.sb.from("products").select("id, name").eq("user_id", tenant.userId),
+      ]);
+
+    const catMap = new Map((cats || []).map((c) => [Number(c.id), c]));
+    const clientMap = new Map((clients || []).map((c) => [Number(c.id), c.name]));
+    const prodMap = new Map((products || []).map((p) => [Number(p.id), p.name]));
+
+    let enriched = (txs || []).map((t) => {
+      const cat = t.category_id ? catMap.get(Number(t.category_id)) : null;
+      return {
+        ...t,
+        category_name: cat?.name ?? null,
+        category_color: cat?.color ?? null,
+        client_name: t.client_id ? clientMap.get(Number(t.client_id)) ?? null : null,
+        product_name: t.product_id ? prodMap.get(Number(t.product_id)) ?? null : null,
+      };
+    });
+
     if (search) {
-      conditions.push(
-        "(t.description LIKE ? OR t.notes LIKE ? OR c.name LIKE ? OR cl.name LIKE ? OR p.name LIKE ?)"
+      enriched = enriched.filter((t) =>
+        [t.description, t.notes, t.category_name, t.client_name, t.product_name]
+          .filter(Boolean)
+          .some((v) => String(v).toLowerCase().includes(search))
       );
-      const like = `%${search}%`;
-      params.push(like, like, like, like, like);
     }
 
-    const where = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
-
-    const rows = db
-      .prepare(
-        `SELECT
-          t.*,
-          c.name as category_name,
-          c.color as category_color,
-          cl.name as client_name,
-          p.name as product_name
-        FROM transactions t
-        LEFT JOIN categories c ON t.category_id = c.id
-        LEFT JOIN clients cl ON t.client_id = cl.id
-        LEFT JOIN products p ON t.product_id = p.id
-        ${where}
-        ORDER BY t.date DESC, t.id DESC`
-      )
-      .all(...params);
-
-    return NextResponse.json(rows);
+    return NextResponse.json(enriched);
   } catch (error) {
     console.error("GET /api/transactions error:", error);
     return NextResponse.json(
@@ -83,22 +89,18 @@ export async function POST(req: NextRequest) {
   try {
     const tenant = await requireTenant();
     if (!tenant.ok) return tenant.response;
-    const { db } = tenant;
+
     const body = await req.json();
 
-    // Support bulk import if body is { items: [...] }
+    // Bulk import support
     if (Array.isArray(body.items)) {
-      const insert = db.prepare(`
-        INSERT INTO transactions
-          (type, amount, date, category_id, payment_method, description, notes, client_id, product_id, quantity)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `);
+      const { data: categories } = await tenant.sb
+        .from("categories")
+        .select("id, name, type")
+        .eq("user_id", tenant.userId);
+      const catList = categories || [];
 
-      const categories = db
-        .prepare("SELECT id, name, type FROM categories")
-        .all() as { id: number; name: string; type: string }[];
-
-      let imported = 0;
+      const rowsToInsert = [];
       for (const item of body.items) {
         const type = item.type === "income" ? "income" : "expense";
         const amount = Number(item.amount);
@@ -112,31 +114,35 @@ export async function POST(req: NextRequest) {
           ? Number(item.category_id)
           : null;
         if (!categoryId && item.category_name) {
-          const found = categories.find(
+          const found = catList.find(
             (c) =>
               c.name.toLowerCase() ===
                 String(item.category_name).trim().toLowerCase() &&
               c.type === type
           );
-          if (found) categoryId = found.id;
+          if (found) categoryId = Number(found.id);
         }
 
-        insert.run(
+        rowsToInsert.push({
+          user_id: tenant.userId,
           type,
           amount,
           date,
-          categoryId,
-          String(item.payment_method || "Transferencia"),
-          String(item.description || ""),
-          String(item.notes || ""),
-          item.client_id ? Number(item.client_id) : null,
-          item.product_id ? Number(item.product_id) : null,
-          Number(item.quantity || 1)
-        );
-        imported++;
+          category_id: categoryId,
+          payment_method: String(item.payment_method || "Transferencia"),
+          description: String(item.description || ""),
+          notes: String(item.notes || ""),
+          client_id: item.client_id ? Number(item.client_id) : null,
+          product_id: item.product_id ? Number(item.product_id) : null,
+          quantity: Math.max(1, Number(item.quantity || 1)),
+          status: item.status === "pending" ? "pending" : "paid",
+        });
       }
 
-      return NextResponse.json({ imported }, { status: 201 });
+      if (rowsToInsert.length > 0) {
+        await tenant.sb.from("transactions").insert(rowsToInsert);
+      }
+      return NextResponse.json({ imported: rowsToInsert.length }, { status: 201 });
     }
 
     // Single transaction creation
@@ -161,83 +167,80 @@ export async function POST(req: NextRequest) {
     const productId = body.product_id ? Number(body.product_id) : null;
     const quantity = Math.max(1, Number(body.quantity || 1));
 
-    const result = db
-      .prepare(
-        `INSERT INTO transactions
-          (type, amount, date, category_id, payment_method, description, notes, client_id, product_id, quantity, status, due_date, has_iva, iva_amount)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      )
-      .run(
+    const { data: created, error } = await tenant.sb
+      .from("transactions")
+      .insert({
+        user_id: tenant.userId,
         type,
         amount,
         date,
-        body.category_id ? Number(body.category_id) : null,
-        String(body.payment_method || "Transferencia"),
-        String(body.description || ""),
-        String(body.notes || ""),
-        body.client_id ? Number(body.client_id) : null,
-        productId,
+        category_id: body.category_id ? Number(body.category_id) : null,
+        payment_method: String(body.payment_method || "Transferencia"),
+        description: String(body.description || ""),
+        notes: String(body.notes || ""),
+        client_id: body.client_id ? Number(body.client_id) : null,
+        product_id: productId,
         quantity,
-        txStatus,
-        dueDate,
-        hasIva,
-        ivaAmount
-      );
+        status: txStatus,
+        due_date: dueDate,
+        has_iva: hasIva,
+        iva_amount: ivaAmount,
+      })
+      .select("*")
+      .single();
+
+    if (error || !created) throw error || new Error("Error al crear movimiento");
 
     // Auto-deduct linked supplies when selling a product with a recipe
     let suppliesDeducted = 0;
     if (type === "income" && productId && body.deduct_supplies) {
-      const recipeRows = db
-        .prepare(
-          `SELECT ps.supply_id, ps.quantity, s.stock, s.unit_cost, p.name as product_name
-           FROM product_supplies ps
-           INNER JOIN supplies s ON s.id = ps.supply_id
-           INNER JOIN products p ON p.id = ps.product_id
-           WHERE ps.product_id = ?`
-        )
-        .all(productId) as {
-        supply_id: number;
-        quantity: number;
-        stock: number;
-        unit_cost: number;
-        product_name: string;
-      }[];
+      const [{ data: recipeRows }, { data: product }] = await Promise.all([
+        tenant.sb
+          .from("product_supplies")
+          .select("supply_id, quantity")
+          .eq("product_id", productId)
+          .eq("user_id", tenant.userId),
+        tenant.sb
+          .from("products")
+          .select("name")
+          .eq("id", productId)
+          .eq("user_id", tenant.userId)
+          .maybeSingle(),
+      ]);
 
-      for (const r of recipeRows) {
+      for (const r of recipeRows || []) {
         const usedQty = Number(r.quantity) * quantity;
         if (usedQty <= 0) continue;
-        const newStock = Math.max(0, Number(r.stock) - usedQty);
-        db.prepare(
-          "UPDATE supplies SET stock = ?, updated_at = datetime('now') WHERE id = ?"
-        ).run(newStock, r.supply_id);
-        db.prepare(
-          `INSERT INTO supply_history
-            (supply_id, action, quantity, stock_before, stock_after, unit_cost, total_cost, notes, date)
-           VALUES (?, 'use', ?, ?, ?, ?, 0, ?, ?)`
-        ).run(
-          r.supply_id,
-          -usedQty,
-          Number(r.stock),
-          newStock,
-          Number(r.unit_cost),
-          `Venta automática: ${r.product_name} x${quantity}`,
-          date
-        );
+        const { data: sup } = await tenant.sb
+          .from("supplies")
+          .select("stock, unit_cost")
+          .eq("id", r.supply_id)
+          .eq("user_id", tenant.userId)
+          .maybeSingle();
+        if (!sup) continue;
+
+        const newStock = Math.max(0, Number(sup.stock) - usedQty);
+        await tenant.sb
+          .from("supplies")
+          .update({ stock: newStock, updated_at: new Date().toISOString() })
+          .eq("id", r.supply_id)
+          .eq("user_id", tenant.userId);
+
+        await tenant.sb.from("supply_history").insert({
+          user_id: tenant.userId,
+          supply_id: r.supply_id,
+          action: "use",
+          quantity: -usedQty,
+          stock_before: Number(sup.stock),
+          stock_after: newStock,
+          unit_cost: Number(sup.unit_cost),
+          total_cost: 0,
+          notes: `Venta automática: ${product?.name || "Producto"} x${quantity}`,
+          date,
+        });
         suppliesDeducted++;
       }
     }
-
-    const created = db
-      .prepare(
-        `SELECT t.*, c.name as category_name, c.color as category_color,
-                cl.name as client_name, p.name as product_name
-         FROM transactions t
-         LEFT JOIN categories c ON t.category_id = c.id
-         LEFT JOIN clients cl ON t.client_id = cl.id
-         LEFT JOIN products p ON t.product_id = p.id
-         WHERE t.id = ?`
-      )
-      .get(Number(result.lastInsertRowid)) as Record<string, unknown>;
 
     return NextResponse.json(
       { ...created, supplies_deducted: suppliesDeducted },

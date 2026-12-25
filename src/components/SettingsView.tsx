@@ -589,17 +589,14 @@ export function SettingsView({
         </div>
       )}
 
-      {/* Local Data Management */}
+      {/* Cloud Data Management */}
       <div className="rounded-2xl bg-white p-6 border border-slate-200/80 shadow-xs space-y-4">
         <div>
           <h3 className="text-sm font-semibold text-slate-900">
-            Gestión de Datos Locales (SQLite)
+            Gestión de Datos y Copias de Seguridad (Supabase)
           </h3>
           <p className="text-xs text-slate-500">
-            Todos tus datos se guardan localmente en{" "}
-            <code className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px]">
-              data/finanzapro.db
-            </code>
+            Tus datos se guardan de forma segura y privada en la nube (PostgreSQL / Supabase).
           </p>
         </div>
 
@@ -611,13 +608,13 @@ export function SettingsView({
             className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold text-white hover:opacity-90 transition"
           >
             <Download className="h-4 w-4" />
-            Descargar copia de seguridad (.db)
+            Descargar copia de seguridad (.json)
           </a>
 
           <input
             ref={backupInputRef}
             type="file"
-            accept=".db,.sqlite,.sqlite3"
+            accept=".json,application/json"
             onChange={handleRestoreBackup}
             className="hidden"
           />
@@ -628,7 +625,7 @@ export function SettingsView({
             className="inline-flex items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 disabled:opacity-50"
           >
             <HardDriveUpload className="h-4 w-4" />
-            {restoringBackup ? "Restaurando..." : "Restaurar respaldo (.db)"}
+            {restoringBackup ? "Restaurando..." : "Restaurar respaldo (.json)"}
           </button>
 
           <button

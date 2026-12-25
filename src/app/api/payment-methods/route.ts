@@ -5,11 +5,15 @@ export async function GET() {
   try {
     const tenant = await requireTenant();
     if (!tenant.ok) return tenant.response;
-    const { db } = tenant;
-    const rows = db
-      .prepare("SELECT * FROM payment_methods ORDER BY id ASC")
-      .all();
-    return NextResponse.json(rows);
+
+    const { data, error } = await tenant.sb
+      .from("payment_methods")
+      .select("id, name")
+      .eq("user_id", tenant.userId)
+      .order("id", { ascending: true });
+
+    if (error) throw error;
+    return NextResponse.json(data || []);
   } catch (error) {
     console.error("GET /api/payment-methods error:", error);
     return NextResponse.json(
@@ -23,7 +27,7 @@ export async function POST(req: NextRequest) {
   try {
     const tenant = await requireTenant();
     if (!tenant.ok) return tenant.response;
-    const { db } = tenant;
+
     const body = await req.json();
     const name = String(body.name || "").trim();
     if (!name) {
@@ -33,19 +37,24 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const existing = db
-      .prepare("SELECT * FROM payment_methods WHERE LOWER(name) = LOWER(?)")
-      .get(name);
+    const { data: existing } = await tenant.sb
+      .from("payment_methods")
+      .select("id, name")
+      .eq("user_id", tenant.userId)
+      .ilike("name", name)
+      .maybeSingle();
+
     if (existing) {
       return NextResponse.json(existing);
     }
 
-    const res = db
-      .prepare("INSERT INTO payment_methods (name) VALUES (?)")
-      .run(name);
-    const created = db
-      .prepare("SELECT * FROM payment_methods WHERE id = ?")
-      .get(Number(res.lastInsertRowid));
+    const { data: created, error } = await tenant.sb
+      .from("payment_methods")
+      .insert({ user_id: tenant.userId, name })
+      .select("id, name")
+      .single();
+
+    if (error) throw error;
     return NextResponse.json(created, { status: 201 });
   } catch (error) {
     console.error("POST /api/payment-methods error:", error);

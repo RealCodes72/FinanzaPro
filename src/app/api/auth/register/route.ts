@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getDb, getUserDb } from "@/lib/db";
+import { getSupabase, seedUserDefaults } from "@/lib/supabase";
 import {
   createSession,
   hashPassword,
@@ -8,7 +8,7 @@ import {
 
 export async function POST(req: NextRequest) {
   try {
-    const db = getDb();
+    const sb = getSupabase();
     const body = await req.json();
     const username = String(body.username || "").trim().toLowerCase();
     const displayName = String(body.display_name || body.username || "").trim();
@@ -17,9 +17,7 @@ export async function POST(req: NextRequest) {
 
     if (username.length < 3) {
       return NextResponse.json(
-        {
-          error: "El usuario o correo debe tener al menos 3 caracteres.",
-        },
+        { error: "El usuario o correo debe tener al menos 3 caracteres." },
         { status: 400 }
       );
     }
@@ -31,9 +29,12 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const existing = db
-      .prepare("SELECT id FROM users WHERE username = ?")
-      .get(username);
+    const { data: existing } = await sb
+      .from("users")
+      .select("id")
+      .eq("username", username)
+      .maybeSingle();
+
     if (existing) {
       return NextResponse.json(
         { error: "Ese nombre de usuario ya existe." },
@@ -42,31 +43,30 @@ export async function POST(req: NextRequest) {
     }
 
     const passwordHash = hashPassword(password);
-    const res = db
-      .prepare(
-        "INSERT INTO users (username, display_name, password_hash) VALUES (?, ?, ?)"
-      )
-      .run(username, displayName || username, passwordHash);
+    const { data: created, error } = await sb
+      .from("users")
+      .insert({
+        username,
+        display_name: displayName || username,
+        password_hash: passwordHash,
+      })
+      .select("id, username, display_name")
+      .single();
 
-    const userId = Number(res.lastInsertRowid);
-
-    // Initialize the new user's isolated database and set their business name
-    const userDb = getUserDb(userId);
-    if (businessName) {
-      userDb
-        .prepare(
-          "INSERT INTO settings (key, value) VALUES ('business_name', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
-        )
-        .run(businessName);
+    if (error || !created) {
+      throw error || new Error("No se pudo crear el usuario");
     }
 
-    const token = createSession(userId);
+    const userId = Number(created.id);
+    await seedUserDefaults(userId, businessName);
+
+    const token = await createSession(userId);
     const response = NextResponse.json(
       {
         user: {
           id: userId,
-          username,
-          display_name: displayName || username,
+          username: created.username,
+          display_name: created.display_name || created.username,
         },
       },
       { status: 201 }

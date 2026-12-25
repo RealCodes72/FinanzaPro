@@ -5,35 +5,61 @@ export async function GET() {
   try {
     const tenant = await requireTenant();
     if (!tenant.ok) return tenant.response;
-    const { db } = tenant;
-    const rows = db
-      .prepare(
-        `SELECT p.*,
-          COALESCE(tx.units_sold, 0) as units_sold,
-          COALESCE(tx.total_revenue, 0) as total_revenue,
-          COALESCE(rc.recipe_cost, 0) as recipe_cost,
-          COALESCE(rc.recipe_count, 0) as recipe_count
-         FROM products p
-         LEFT JOIN (
-           SELECT product_id,
-             SUM(CASE WHEN type = 'income' THEN quantity ELSE 0 END) as units_sold,
-             SUM(CASE WHEN type = 'income' THEN amount ELSE 0 END) as total_revenue
-           FROM transactions
-           WHERE product_id IS NOT NULL
-           GROUP BY product_id
-         ) tx ON tx.product_id = p.id
-         LEFT JOIN (
-           SELECT ps.product_id,
-             COUNT(*) as recipe_count,
-             SUM(ps.quantity * s.unit_cost) as recipe_cost
-           FROM product_supplies ps
-           INNER JOIN supplies s ON s.id = ps.supply_id
-           GROUP BY ps.product_id
-         ) rc ON rc.product_id = p.id
-         ORDER BY p.active DESC, p.name ASC`
-      )
-      .all();
-    return NextResponse.json(rows);
+
+    const [{ data: products }, { data: txs }, { data: recipes }, { data: supplies }] =
+      await Promise.all([
+        tenant.sb
+          .from("products")
+          .select("*")
+          .eq("user_id", tenant.userId)
+          .order("active", { ascending: false })
+          .order("name", { ascending: true }),
+        tenant.sb
+          .from("transactions")
+          .select("product_id, quantity, amount")
+          .eq("user_id", tenant.userId)
+          .eq("type", "income")
+          .not("product_id", "is", null),
+        tenant.sb
+          .from("product_supplies")
+          .select("product_id, supply_id, quantity")
+          .eq("user_id", tenant.userId),
+        tenant.sb
+          .from("supplies")
+          .select("id, unit_cost")
+          .eq("user_id", tenant.userId),
+      ]);
+
+    const txMap = new Map<number, { units_sold: number; total_revenue: number }>();
+    for (const t of txs || []) {
+      const pid = Number(t.product_id);
+      const cur = txMap.get(pid) || { units_sold: 0, total_revenue: 0 };
+      cur.units_sold += Number(t.quantity || 0);
+      cur.total_revenue += Number(t.amount || 0);
+      txMap.set(pid, cur);
+    }
+
+    const supCostMap = new Map<number, number>(
+      (supplies || []).map((s) => [Number(s.id), Number(s.unit_cost || 0)])
+    );
+
+    const recipeMap = new Map<number, { recipe_cost: number; recipe_count: number }>();
+    for (const r of recipes || []) {
+      const pid = Number(r.product_id);
+      const cur = recipeMap.get(pid) || { recipe_cost: 0, recipe_count: 0 };
+      cur.recipe_count += 1;
+      cur.recipe_cost += Number(r.quantity || 0) * (supCostMap.get(Number(r.supply_id)) || 0);
+      recipeMap.set(pid, cur);
+    }
+
+    const result = (products || []).map((p) => {
+      const pid = Number(p.id);
+      const tx = txMap.get(pid) || { units_sold: 0, total_revenue: 0 };
+      const rc = recipeMap.get(pid) || { recipe_cost: 0, recipe_count: 0 };
+      return { ...p, ...tx, ...rc };
+    });
+
+    return NextResponse.json(result);
   } catch (error) {
     console.error("GET /api/products error:", error);
     return NextResponse.json(
@@ -47,7 +73,7 @@ export async function POST(req: NextRequest) {
   try {
     const tenant = await requireTenant();
     if (!tenant.ok) return tenant.response;
-    const { db } = tenant;
+
     const body = await req.json();
     const name = String(body.name || "").trim();
     if (!name) {
@@ -57,20 +83,20 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const type = body.type === "service" ? "service" : "product";
-    const price = Math.max(0, Number(body.price || 0));
-    const cost = Math.max(0, Number(body.cost || 0));
-    const sku = String(body.sku || "");
+    const { data: created, error } = await tenant.sb
+      .from("products")
+      .insert({
+        user_id: tenant.userId,
+        name,
+        type: body.type === "service" ? "service" : "product",
+        price: Math.max(0, Number(body.price || 0)),
+        cost: Math.max(0, Number(body.cost || 0)),
+        sku: String(body.sku || ""),
+      })
+      .select("*")
+      .single();
 
-    const res = db
-      .prepare(
-        "INSERT INTO products (name, type, price, cost, sku) VALUES (?, ?, ?, ?, ?)"
-      )
-      .run(name, type, price, cost, sku);
-
-    const created = db
-      .prepare("SELECT * FROM products WHERE id = ?")
-      .get(Number(res.lastInsertRowid));
+    if (error) throw error;
     return NextResponse.json(created, { status: 201 });
   } catch (error) {
     console.error("POST /api/products error:", error);

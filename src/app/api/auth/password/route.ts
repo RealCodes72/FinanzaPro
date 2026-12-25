@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getDb } from "@/lib/db";
 import { getCurrentUser, hashPassword, verifyPassword } from "@/lib/auth";
+import { getSupabase } from "@/lib/supabase";
 
 export async function PUT(req: NextRequest) {
   try {
     const user = await getCurrentUser();
     if (!user) {
-      return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+      return NextResponse.json({ error: "No autenticado" }, { status: 401 });
     }
 
     const body = await req.json();
@@ -20,10 +20,12 @@ export async function PUT(req: NextRequest) {
       );
     }
 
-    const db = getDb();
-    const row = db
-      .prepare("SELECT password_hash FROM users WHERE id = ?")
-      .get(user.id) as { password_hash: string } | undefined;
+    const sb = getSupabase();
+    const { data: row } = await sb
+      .from("users")
+      .select("password_hash")
+      .eq("id", user.id)
+      .single();
 
     if (!row || !verifyPassword(currentPassword, row.password_hash)) {
       return NextResponse.json(
@@ -32,16 +34,16 @@ export async function PUT(req: NextRequest) {
       );
     }
 
-    db.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(
-      hashPassword(newPassword),
-      user.id
-    );
+    await sb
+      .from("users")
+      .update({ password_hash: hashPassword(newPassword) })
+      .eq("id", user.id);
 
     return NextResponse.json({ ok: true });
   } catch (error) {
     console.error("PUT /api/auth/password error:", error);
     return NextResponse.json(
-      { error: "Error al cambiar la clave" },
+      { error: "Error al cambiar clave" },
       { status: 500 }
     );
   }

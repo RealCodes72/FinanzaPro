@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getDb } from "@/lib/db";
+import { getSupabase } from "@/lib/supabase";
 import {
   createSession,
   SESSION_COOKIE_NAME,
@@ -8,28 +8,16 @@ import {
 
 export async function POST(req: NextRequest) {
   try {
-    const db = getDb();
+    const sb = getSupabase();
     const body = await req.json();
     const username = String(body.username || "").trim().toLowerCase();
     const password = String(body.password || "");
 
-    if (!username || !password) {
-      return NextResponse.json(
-        { error: "Ingresa tu usuario y clave." },
-        { status: 400 }
-      );
-    }
-
-    const user = db
-      .prepare("SELECT * FROM users WHERE username = ?")
-      .get(username) as
-      | {
-          id: number;
-          username: string;
-          display_name: string;
-          password_hash: string;
-        }
-      | undefined;
+    const { data: user } = await sb
+      .from("users")
+      .select("id, username, display_name, password_hash")
+      .eq("username", username)
+      .maybeSingle();
 
     if (!user || !verifyPassword(password, user.password_hash)) {
       return NextResponse.json(
@@ -38,10 +26,10 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const token = createSession(user.id);
+    const token = await createSession(Number(user.id));
     const response = NextResponse.json({
       user: {
-        id: user.id,
+        id: Number(user.id),
         username: user.username,
         display_name: user.display_name || user.username,
       },

@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
-import type { DatabaseSync } from "node:sqlite";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { getCurrentUser } from "./auth";
-import { getUserDb } from "./db";
+import { getSupabase } from "./supabase";
 import type { AuthUser } from "./types";
 
 export type TenantContext =
-  | { ok: true; user: AuthUser; db: DatabaseSync }
+  | { ok: true; user: AuthUser; userId: number; sb: SupabaseClient }
   | { ok: false; response: NextResponse };
 
 export async function requireTenant(): Promise<TenantContext> {
@@ -22,6 +22,7 @@ export async function requireTenant(): Promise<TenantContext> {
   return {
     ok: true,
     user,
-    db: getUserDb(user.id),
+    userId: user.id,
+    sb: getSupabase(),
   };
 }

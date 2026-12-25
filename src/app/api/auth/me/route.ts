@@ -3,14 +3,16 @@ import { getCurrentUser, getUsersCount } from "@/lib/auth";
 
 export async function GET() {
   try {
-    const user = await getCurrentUser();
-    const hasUsers = getUsersCount() > 0;
-    return NextResponse.json({ user, hasUsers });
+    const [user, count] = await Promise.all([
+      getCurrentUser(),
+      getUsersCount(),
+    ]);
+    return NextResponse.json({
+      user,
+      hasUsers: count > 0,
+    });
   } catch (error) {
     console.error("GET /api/auth/me error:", error);
-    return NextResponse.json(
-      { error: "Error al verificar sesión" },
-      { status: 500 }
-    );
+    return NextResponse.json({ user: null, hasUsers: false });
   }
 }

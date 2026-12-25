@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { cookies } from "next/headers";
-import { getDb } from "./db";
+import { getSupabase } from "./supabase";
 import type { AuthUser } from "./types";
 
 export const SESSION_COOKIE_NAME = "finanzapro_session";
@@ -21,21 +21,22 @@ export function verifyPassword(password: string, stored: string): boolean {
   return crypto.timingSafeEqual(keyBuf, derived);
 }
 
-export function createSession(userId: number): string {
-  const db = getDb();
+export async function createSession(userId: number): Promise<string> {
+  const sb = getSupabase();
   const token = crypto.randomBytes(32).toString("hex");
   const expires = new Date(
     Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000
   ).toISOString();
-  db.prepare(
-    "INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)"
-  ).run(token, userId, expires);
+  const { error } = await sb
+    .from("sessions")
+    .insert({ token, user_id: userId, expires_at: expires });
+  if (error) throw error;
   return token;
 }
 
-export function deleteSession(token: string) {
-  const db = getDb();
-  db.prepare("DELETE FROM sessions WHERE token = ?").run(token);
+export async function deleteSession(token: string): Promise<void> {
+  const sb = getSupabase();
+  await sb.from("sessions").delete().eq("token", token);
 }
 
 export async function getCurrentUser(): Promise<AuthUser | null> {
@@ -43,35 +44,38 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
   if (!token) return null;
 
-  const db = getDb();
-  const row = db
-    .prepare(
-      `SELECT u.id, u.username, u.display_name, s.expires_at
-       FROM sessions s
-       INNER JOIN users u ON u.id = s.user_id
-       WHERE s.token = ?`
-    )
-    .get(token) as
-    | { id: number; username: string; display_name: string; expires_at: string }
-    | undefined;
+  const sb = getSupabase();
+  const { data: session } = await sb
+    .from("sessions")
+    .select("user_id, expires_at")
+    .eq("token", token)
+    .maybeSingle();
 
-  if (!row) return null;
-  if (new Date(row.expires_at).getTime() < Date.now()) {
-    deleteSession(token);
+  if (!session) return null;
+  if (new Date(session.expires_at).getTime() < Date.now()) {
+    await deleteSession(token);
     return null;
   }
 
+  const { data: user } = await sb
+    .from("users")
+    .select("id, username, display_name")
+    .eq("id", session.user_id)
+    .maybeSingle();
+
+  if (!user) return null;
+
   return {
-    id: row.id,
-    username: row.username,
-    display_name: row.display_name || row.username,
+    id: Number(user.id),
+    username: user.username,
+    display_name: user.display_name || user.username,
   };
 }
 
-export function getUsersCount(): number {
-  const db = getDb();
-  const row = db.prepare("SELECT COUNT(*) as count FROM users").get() as {
-    count: number;
-  };
-  return Number(row.count || 0);
+export async function getUsersCount(): Promise<number> {
+  const sb = getSupabase();
+  const { count } = await sb
+    .from("users")
+    .select("id", { count: "exact", head: true });
+  return Number(count || 0);
 }

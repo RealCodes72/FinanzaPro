@@ -6,21 +6,35 @@ export async function GET(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { id } = await context.params;
     const tenant = await requireTenant();
     if (!tenant.ok) return tenant.response;
-    const { db } = tenant;
-    const rows = db
-      .prepare(
-        `SELECT ps.*, s.name as supply_name, s.unit as supply_unit,
-                s.unit_cost as supply_unit_cost, s.stock as supply_stock
-         FROM product_supplies ps
-         INNER JOIN supplies s ON s.id = ps.supply_id
-         WHERE ps.product_id = ?
-         ORDER BY s.name ASC`
-      )
-      .all(Number(id));
-    return NextResponse.json(rows);
+
+    const { id } = await context.params;
+    const [{ data: rows }, { data: supplies }] = await Promise.all([
+      tenant.sb
+        .from("product_supplies")
+        .select("*")
+        .eq("product_id", Number(id))
+        .eq("user_id", tenant.userId),
+      tenant.sb
+        .from("supplies")
+        .select("id, name, unit, unit_cost, stock")
+        .eq("user_id", tenant.userId),
+    ]);
+
+    const supMap = new Map((supplies || []).map((s) => [Number(s.id), s]));
+    const enriched = (rows || []).map((r) => {
+      const s = supMap.get(Number(r.supply_id));
+      return {
+        ...r,
+        supply_name: s?.name || "",
+        supply_unit: s?.unit || "",
+        supply_unit_cost: Number(s?.unit_cost || 0),
+        supply_stock: Number(s?.stock || 0),
+      };
+    });
+
+    return NextResponse.json(enriched);
   } catch (error) {
     console.error("GET /api/products/[id]/supplies error:", error);
     return NextResponse.json(
@@ -35,11 +49,11 @@ export async function PUT(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { id } = await context.params;
-    const productId = Number(id);
     const tenant = await requireTenant();
     if (!tenant.ok) return tenant.response;
-    const { db } = tenant;
+
+    const { id } = await context.params;
+    const productId = Number(id);
     const body = await req.json();
     const items: { supply_id: number; quantity: number }[] = Array.isArray(
       body.items
@@ -47,49 +61,45 @@ export async function PUT(
       ? body.items
       : [];
 
-    db.prepare("DELETE FROM product_supplies WHERE product_id = ?").run(
-      productId
-    );
+    await tenant.sb
+      .from("product_supplies")
+      .delete()
+      .eq("product_id", productId)
+      .eq("user_id", tenant.userId);
 
-    const insert = db.prepare(
-      "INSERT INTO product_supplies (product_id, supply_id, quantity) VALUES (?, ?, ?)"
-    );
-    for (const item of items) {
-      const supplyId = Number(item.supply_id);
-      const qty = Number(item.quantity);
-      if (supplyId > 0 && qty > 0) {
-        insert.run(productId, supplyId, qty);
-      }
+    const validItems = items
+      .map((item) => ({
+        user_id: tenant.userId,
+        product_id: productId,
+        supply_id: Number(item.supply_id),
+        quantity: Number(item.quantity),
+      }))
+      .filter((i) => i.supply_id > 0 && i.quantity > 0);
+
+    if (validItems.length > 0) {
+      await tenant.sb.from("product_supplies").insert(validItems);
     }
 
-    // Optionally sync product cost with recipe cost
     if (body.sync_cost) {
-      const costRow = db
-        .prepare(
-          `SELECT COALESCE(SUM(ps.quantity * s.unit_cost), 0) as total
-           FROM product_supplies ps
-           INNER JOIN supplies s ON s.id = ps.supply_id
-           WHERE ps.product_id = ?`
-        )
-        .get(productId) as { total: number };
-      db.prepare("UPDATE products SET cost = ? WHERE id = ?").run(
-        Math.round(Number(costRow.total || 0)),
-        productId
+      const { data: supplies } = await tenant.sb
+        .from("supplies")
+        .select("id, unit_cost")
+        .eq("user_id", tenant.userId);
+      const supMap = new Map(
+        (supplies || []).map((s) => [Number(s.id), Number(s.unit_cost || 0)])
       );
+      const totalCost = validItems.reduce(
+        (acc, item) => acc + item.quantity * (supMap.get(item.supply_id) || 0),
+        0
+      );
+      await tenant.sb
+        .from("products")
+        .update({ cost: Math.round(totalCost) })
+        .eq("id", productId)
+        .eq("user_id", tenant.userId);
     }
 
-    const rows = db
-      .prepare(
-        `SELECT ps.*, s.name as supply_name, s.unit as supply_unit,
-                s.unit_cost as supply_unit_cost, s.stock as supply_stock
-         FROM product_supplies ps
-         INNER JOIN supplies s ON s.id = ps.supply_id
-         WHERE ps.product_id = ?
-         ORDER BY s.name ASC`
-      )
-      .all(productId);
-
-    return NextResponse.json(rows);
+    return GET(req, context);
   } catch (error) {
     console.error("PUT /api/products/[id]/supplies error:", error);
     return NextResponse.json(

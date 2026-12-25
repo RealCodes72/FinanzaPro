@@ -12,14 +12,14 @@ export async function POST(req: NextRequest) {
   try {
     const tenant = await requireTenant();
     if (!tenant.ok) return tenant.response;
-    const { db } = tenant;
+    const { sb, userId } = tenant;
 
     const apiKey = process.env.GEMINI_API_KEY?.trim();
     if (!apiKey) {
       return NextResponse.json(
         {
           error:
-            "GEMINI_API_KEY no está configurada en el servidor. Agrégala en .env.local o en Railway Variables.",
+            "GEMINI_API_KEY no está configurada en el servidor. Agrégala en .env.local o en Vercel/Railway.",
         },
         { status: 503 }
       );
@@ -44,138 +44,127 @@ export async function POST(req: NextRequest) {
 
     const bounds = getPeriodBounds(granularity, anchorDate);
     const isAll = granularity === "all";
-    const whereClause = isAll ? "1=1" : "t.date >= ? AND t.date <= ?";
-    const whereParams = isAll ? [] : [bounds.startDate!, bounds.endDate!];
 
-    // Gather financial snapshot for the logged-in user
-    const settingsRows = db
-      .prepare("SELECT key, value FROM settings")
-      .all() as { key: string; value: string }[];
-    const settings = Object.fromEntries(settingsRows.map((r) => [r.key, r.value]));
+    const [
+      { data: settingsRows },
+      { data: allTxs },
+      { data: cats },
+      { data: goal },
+      { data: products },
+      { data: supplies },
+      { data: recipes },
+      { data: recurring },
+    ] = await Promise.all([
+      sb.from("settings").select("key, value").eq("user_id", userId),
+      sb
+        .from("transactions")
+        .select("*")
+        .eq("user_id", userId)
+        .order("date", { ascending: false })
+        .order("id", { ascending: false }),
+      sb.from("categories").select("id, name, monthly_budget").eq("user_id", userId),
+      sb
+        .from("goals")
+        .select("*")
+        .eq("user_id", userId)
+        .eq("month", bounds.referenceMonth)
+        .maybeSingle(),
+      sb.from("products").select("id, name, type, price, cost").eq("user_id", userId),
+      sb
+        .from("supplies")
+        .select("id, name, unit, stock, min_stock, unit_cost, supplier")
+        .eq("user_id", userId),
+      sb
+        .from("product_supplies")
+        .select("product_id, supply_id, quantity")
+        .eq("user_id", userId),
+      sb
+        .from("recurring_items")
+        .select("name, type, amount, day_of_month")
+        .eq("user_id", userId)
+        .eq("active", 1),
+    ]);
+
+    const settings = Object.fromEntries(
+      (settingsRows || []).filter((r) => r.key !== "logo_data").map((r) => [r.key, r.value])
+    );
     const businessName = settings.business_name || "Mi Emprendimiento";
     const currency = settings.currency || "CLP";
 
-    const periodTotals = db
-      .prepare(
-        `SELECT
-          COALESCE(SUM(CASE WHEN t.type = 'income' THEN t.amount ELSE 0 END), 0) as income,
-          COALESCE(SUM(CASE WHEN t.type = 'expense' THEN t.amount ELSE 0 END), 0) as expense,
-          COUNT(*) as count
-         FROM transactions t
-         WHERE ${whereClause}`
-      )
-      .get(...whereParams) as { income: number; expense: number; count: number };
+    const txs = allTxs || [];
+    const catMap = new Map((cats || []).map((c) => [Number(c.id), c]));
+    const periodTxs = isAll
+      ? txs
+      : txs.filter((t) => t.date >= bounds.startDate! && t.date <= bounds.endDate!);
 
-    const monthTotals = db
-      .prepare(
-        `SELECT
-          COALESCE(SUM(CASE WHEN type = 'income' THEN amount ELSE 0 END), 0) as income,
-          COALESCE(SUM(CASE WHEN type = 'expense' THEN amount ELSE 0 END), 0) as expense
-         FROM transactions
-         WHERE substr(date, 1, 7) = ?`
-      )
-      .get(bounds.referenceMonth) as { income: number; expense: number };
+    let pIncome = 0;
+    let pExpense = 0;
+    let ivaDebit = 0;
+    let ivaCredit = 0;
+    const expByCat = new Map<string, { category: string; budget: number; amount: number }>();
 
-    const goal = db
-      .prepare("SELECT * FROM goals WHERE month = ?")
-      .get(bounds.referenceMonth) as
-      | {
-          initial_budget: number;
-          income_target: number;
-          expense_limit: number;
-          savings_target: number;
-        }
-      | undefined;
+    for (const t of periodTxs) {
+      const amt = Number(t.amount || 0);
+      if (t.type === "income") {
+        pIncome += amt;
+        if (t.has_iva) ivaDebit += Number(t.iva_amount || 0);
+      } else {
+        pExpense += amt;
+        if (t.has_iva) ivaCredit += Number(t.iva_amount || 0);
+        const cat = t.category_id ? catMap.get(Number(t.category_id)) : null;
+        const name = cat?.name || "Sin categoría";
+        const cur = expByCat.get(name) || {
+          category: name,
+          budget: Number(cat?.monthly_budget || 0),
+          amount: 0,
+        };
+        cur.amount += amt;
+        expByCat.set(name, cur);
+      }
+    }
 
-    const pending = db
-      .prepare(
-        `SELECT
-          COALESCE(SUM(CASE WHEN type = 'income' THEN amount ELSE 0 END), 0) as receivable,
-          COALESCE(SUM(CASE WHEN type = 'expense' THEN amount ELSE 0 END), 0) as payable,
-          COUNT(*) as count
-         FROM transactions
-         WHERE status = 'pending'`
-      )
-      .get() as { receivable: number; payable: number; count: number };
+    let mIncome = 0;
+    let mExpense = 0;
+    let receivable = 0;
+    let payable = 0;
+    let pendingCount = 0;
+    for (const t of txs) {
+      const amt = Number(t.amount || 0);
+      if (t.date.slice(0, 7) === bounds.referenceMonth) {
+        if (t.type === "income") mIncome += amt;
+        else mExpense += amt;
+      }
+      if (t.status === "pending") {
+        pendingCount++;
+        if (t.type === "income") receivable += amt;
+        else payable += amt;
+      }
+    }
 
-    const iva = db
-      .prepare(
-        `SELECT
-          COALESCE(SUM(CASE WHEN t.type = 'income' AND t.has_iva = 1 THEN t.iva_amount ELSE 0 END), 0) as debit,
-          COALESCE(SUM(CASE WHEN t.type = 'expense' AND t.has_iva = 1 THEN t.iva_amount ELSE 0 END), 0) as credit
-         FROM transactions t
-         WHERE ${whereClause}`
-      )
-      .get(...whereParams) as { debit: number; credit: number };
+    const supCostMap = new Map(
+      (supplies || []).map((s) => [Number(s.id), Number(s.unit_cost || 0)])
+    );
+    const recipeCostMap = new Map<number, number>();
+    for (const r of recipes || []) {
+      const pid = Number(r.product_id);
+      recipeCostMap.set(
+        pid,
+        (recipeCostMap.get(pid) || 0) +
+          Number(r.quantity || 0) * (supCostMap.get(Number(r.supply_id)) || 0)
+      );
+    }
 
-    const topExpenses = db
-      .prepare(
-        `SELECT COALESCE(c.name, 'Sin categoría') as category,
-                COALESCE(c.monthly_budget, 0) as budget,
-                COALESCE(SUM(t.amount), 0) as amount
-         FROM transactions t
-         LEFT JOIN categories c ON c.id = t.category_id
-         WHERE t.type = 'expense' AND ${whereClause}
-         GROUP BY c.id, c.name, c.monthly_budget
-         ORDER BY amount DESC
-         LIMIT 8`
-      )
-      .all(...whereParams);
+    const productSummary = (products || []).slice(0, 12).map((p) => ({
+      name: p.name,
+      type: p.type,
+      price: Number(p.price),
+      cost: Number(p.cost),
+      recipe_cost: recipeCostMap.get(Number(p.id)) || 0,
+    }));
 
-    const products = db
-      .prepare(
-        `SELECT p.name, p.type, p.price, p.cost,
-                COALESCE(rc.recipe_cost, 0) as recipe_cost,
-                COALESCE(tx.units_sold, 0) as units_sold,
-                COALESCE(tx.revenue, 0) as revenue
-         FROM products p
-         LEFT JOIN (
-           SELECT ps.product_id, SUM(ps.quantity * s.unit_cost) as recipe_cost
-           FROM product_supplies ps
-           INNER JOIN supplies s ON s.id = ps.supply_id
-           GROUP BY ps.product_id
-         ) rc ON rc.product_id = p.id
-         LEFT JOIN (
-           SELECT product_id, SUM(quantity) as units_sold, SUM(amount) as revenue
-           FROM transactions WHERE type = 'income' AND product_id IS NOT NULL
-           GROUP BY product_id
-         ) tx ON tx.product_id = p.id
-         ORDER BY revenue DESC
-         LIMIT 12`
-      )
-      .all();
-
-    const lowSupplies = db
-      .prepare(
-        `SELECT name, unit, stock, min_stock, unit_cost, supplier
-         FROM supplies
-         WHERE stock <= min_stock
-         ORDER BY stock ASC
-         LIMIT 10`
-      )
-      .all();
-
-    const recurring = db
-      .prepare(
-        `SELECT name, type, amount, day_of_month
-         FROM recurring_items
-         WHERE active = 1
-         ORDER BY amount DESC
-         LIMIT 12`
-      )
-      .all();
-
-    const recentTx = db
-      .prepare(
-        `SELECT t.date, t.type, t.amount, t.description, t.status, t.payment_method,
-                COALESCE(c.name, 'Sin categoría') as category
-         FROM transactions t
-         LEFT JOIN categories c ON c.id = t.category_id
-         WHERE ${whereClause}
-         ORDER BY t.date DESC, t.id DESC
-         LIMIT 12`
-      )
-      .all(...whereParams);
+    const lowSupplies = (supplies || [])
+      .filter((s) => Number(s.stock) <= Number(s.min_stock))
+      .slice(0, 10);
 
     const snapshot = {
       businessName,
@@ -186,34 +175,41 @@ export async function POST(req: NextRequest) {
         referenceMonth: bounds.referenceMonth,
       },
       periodTotals: {
-        income: Number(periodTotals.income || 0),
-        expense: Number(periodTotals.expense || 0),
-        netBalance: Number(periodTotals.income || 0) - Number(periodTotals.expense || 0),
-        transactionCount: Number(periodTotals.count || 0),
+        income: pIncome,
+        expense: pExpense,
+        netBalance: pIncome - pExpense,
+        transactionCount: periodTxs.length,
       },
       monthlyBudget: {
         initialBudget: Number(goal?.initial_budget || 0),
         expenseLimit: Number(goal?.expense_limit || 0),
         incomeTarget: Number(goal?.income_target || 0),
         savingsTarget: Number(goal?.savings_target || 0),
-        monthIncome: Number(monthTotals.income || 0),
-        monthExpense: Number(monthTotals.expense || 0),
-        availableCash:
-          Number(goal?.initial_budget || 0) +
-          Number(monthTotals.income || 0) -
-          Number(monthTotals.expense || 0),
+        monthIncome: mIncome,
+        monthExpense: mExpense,
+        availableCash: Number(goal?.initial_budget || 0) + mIncome - mExpense,
       },
-      pendingAccounts: pending,
+      pendingAccounts: { receivable, payable, count: pendingCount },
       ivaSummary: {
-        debit: Number(iva.debit || 0),
-        credit: Number(iva.credit || 0),
-        balanceToPay: Number(iva.debit || 0) - Number(iva.credit || 0),
+        debit: ivaDebit,
+        credit: ivaCredit,
+        balanceToPay: ivaDebit - ivaCredit,
       },
-      topExpensesByCategory: topExpenses,
-      products,
+      topExpensesByCategory: Array.from(expByCat.values())
+        .sort((a, b) => b.amount - a.amount)
+        .slice(0, 8),
+      products: productSummary,
       lowStockSupplies: lowSupplies,
-      activeRecurringItems: recurring,
-      recentTransactions: recentTx,
+      activeRecurringItems: (recurring || []).slice(0, 12),
+      recentTransactions: periodTxs.slice(0, 12).map((t) => ({
+        date: t.date,
+        type: t.type,
+        amount: t.amount,
+        description: t.description,
+        status: t.status,
+        payment_method: t.payment_method,
+        category: t.category_id ? catMap.get(Number(t.category_id))?.name || "Sin categoría" : "Sin categoría",
+      })),
     };
 
     const systemInstruction = `Eres el asesor financiero IA de FinanzaPro para el emprendimiento "${businessName}" (moneda: ${currency}).
