@@ -287,7 +287,7 @@ export function SuppliesView({
     <div className="space-y-6">
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="rounded-2xl bg-white p-5 border border-slate-200/80 shadow-xs">
+        <div className="rounded-2xl glass-surface p-5 border border-slate-200/80 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
               Total Insumos
@@ -304,7 +304,7 @@ export function SuppliesView({
           </p>
         </div>
 
-        <div className="rounded-2xl bg-white p-5 border border-slate-200/80 shadow-xs">
+        <div className="rounded-2xl glass-surface p-5 border border-slate-200/80 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
               Valor en Stock
@@ -321,7 +321,7 @@ export function SuppliesView({
           </p>
         </div>
 
-        <div className="rounded-2xl bg-white p-5 border border-slate-200/80 shadow-xs">
+        <div className="rounded-2xl glass-surface p-5 border border-slate-200/80 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
               Stock Bajo
@@ -392,7 +392,7 @@ export function SuppliesView({
       {subTab === "inventory" ? (
         <>
           {/* Search + Low Stock Filter */}
-          <div className="rounded-2xl bg-white p-4 border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-3">
+          <div className="rounded-2xl glass-surface p-4 border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-3">
             <div className="relative flex-1 min-w-[200px]">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
               <input
@@ -420,7 +420,7 @@ export function SuppliesView({
 
           {/* Supplies List */}
           {filtered.length === 0 ? (
-            <div className="rounded-2xl bg-white border border-slate-200/80 p-12 text-center shadow-xs">
+            <div className="rounded-2xl glass-surface border border-slate-200/80 p-12 text-center shadow-xs">
               <Boxes className="mx-auto h-10 w-10 text-slate-300" />
               <p className="mt-3 text-sm font-medium text-slate-700">
                 {supplies.length === 0
@@ -451,7 +451,7 @@ export function SuppliesView({
                 return (
                   <div
                     key={s.id}
-                    className={`rounded-2xl bg-white p-5 border shadow-xs flex flex-col justify-between gap-4 ${
+                    className={`rounded-2xl glass-surface p-5 border shadow-xs flex flex-col justify-between gap-4 ${
                       isLow ? "border-amber-300" : "border-slate-200/80"
                     }`}
                   >
@@ -568,7 +568,7 @@ export function SuppliesView({
       ) : (
         /* Global History Tab */
         <div className="space-y-4">
-          <div className="rounded-2xl bg-white p-4 border border-slate-200/80 shadow-xs flex flex-wrap items-center gap-3">
+          <div className="rounded-2xl glass-surface p-4 border border-slate-200/80 shadow-xs flex flex-wrap items-center gap-3">
             <select
               value={historySupplyFilter}
               onChange={(e) => setHistorySupplyFilter(e.target.value)}
@@ -599,7 +599,7 @@ export function SuppliesView({
             </span>
           </div>
 
-          <div className="rounded-2xl bg-white border border-slate-200/80 shadow-xs overflow-hidden">
+          <div className="rounded-2xl glass-surface border border-slate-200/80 shadow-xs overflow-hidden">
             {historyLoading ? (
               <div className="p-10 text-center text-sm text-slate-400">
                 Cargando historial...
@@ -681,7 +681,7 @@ export function SuppliesView({
       {/* Single Supply History Modal */}
       {historyModalSupply && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-lg rounded-2xl bg-white shadow-xl border border-slate-200 max-h-[85vh] flex flex-col">
+          <div className="w-full max-w-lg rounded-2xl glass-surface shadow-xl border border-slate-200 max-h-[85vh] flex flex-col">
             <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
               <div>
                 <h2 className="text-base font-semibold text-slate-900">
@@ -772,7 +772,7 @@ export function SuppliesView({
       {/* Create / Edit Supply Modal */}
       {formOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-2xl bg-white shadow-xl border border-slate-200">
+          <div className="w-full max-w-md rounded-2xl glass-surface shadow-xl border border-slate-200">
             <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
               <h2 className="text-base font-semibold text-slate-900">
                 {editing ? "Editar insumo" : "Nuevo insumo"}
@@ -943,7 +943,7 @@ export function SuppliesView({
       {/* Quick Purchase / Use Modal */}
       {adjustTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-sm rounded-2xl bg-white shadow-xl border border-slate-200">
+          <div className="w-full max-w-sm rounded-2xl glass-surface shadow-xl border border-slate-200">
             <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
               <h2 className="text-base font-semibold text-slate-900">
                 {adjustTarget.action === "purchase"

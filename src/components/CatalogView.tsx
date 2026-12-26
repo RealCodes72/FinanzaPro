@@ -243,7 +243,7 @@ export function CatalogView({
           {/* Add Product Form */}
           <form
             onSubmit={handleAddProduct}
-            className="rounded-2xl bg-white p-5 border border-slate-200/80 shadow-xs space-y-3"
+            className="rounded-2xl glass-surface p-5 border border-slate-200/80 shadow-xs space-y-3"
           >
             <h3 className="text-sm font-semibold text-slate-900">
               Agregar Producto o Servicio
@@ -308,7 +308,7 @@ export function CatalogView({
               return (
                 <div
                   key={p.id}
-                  className="rounded-2xl bg-white p-5 border border-slate-200/80 shadow-xs flex flex-col justify-between gap-4"
+                  className="rounded-2xl glass-surface p-5 border border-slate-200/80 shadow-xs flex flex-col justify-between gap-4"
                 >
                   <div>
                     <div className="flex items-start justify-between gap-2">
@@ -398,7 +398,7 @@ export function CatalogView({
           {/* Product-Supply Recipe Modal */}
           {recipeProduct && (
             <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
-              <div className="w-full max-w-lg rounded-2xl bg-white shadow-xl border border-slate-200 max-h-[85vh] flex flex-col">
+              <div className="w-full max-w-lg rounded-2xl glass-surface shadow-xl border border-slate-200 max-h-[85vh] flex flex-col">
                 <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
                   <div>
                     <h3 className="text-base font-bold text-slate-900">
@@ -558,7 +558,7 @@ export function CatalogView({
           {/* Add Client Form */}
           <form
             onSubmit={handleAddClient}
-            className="rounded-2xl bg-white p-5 border border-slate-200/80 shadow-xs space-y-3"
+            className="rounded-2xl glass-surface p-5 border border-slate-200/80 shadow-xs space-y-3"
           >
             <h3 className="text-sm font-semibold text-slate-900">
               Agregar Cliente
@@ -608,7 +608,7 @@ export function CatalogView({
             {clients.map((cl) => (
               <div
                 key={cl.id}
-                className="rounded-2xl bg-white p-5 border border-slate-200/80 shadow-xs flex flex-col justify-between gap-3"
+                className="rounded-2xl glass-surface p-5 border border-slate-200/80 shadow-xs flex flex-col justify-between gap-3"
               >
                 <div>
                   <div className="flex items-start justify-between">

@@ -170,7 +170,7 @@ export function AiAssistantView({
       )}
 
       {/* Executive AI Diagnosis Card */}
-      <div className="rounded-2xl bg-white border border-slate-200/80 shadow-xs overflow-hidden">
+      <div className="rounded-2xl glass-surface border border-slate-200/80 shadow-xs overflow-hidden">
         <div
           className="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3"
           style={{
@@ -236,7 +236,7 @@ export function AiAssistantView({
       </div>
 
       {/* Interactive Financial Chat */}
-      <div className="rounded-2xl bg-white border border-slate-200/80 shadow-xs overflow-hidden flex flex-col">
+      <div className="rounded-2xl glass-surface border border-slate-200/80 shadow-xs overflow-hidden flex flex-col">
         <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Bot className="h-4 w-4 text-indigo-600" />

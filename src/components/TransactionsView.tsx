@@ -91,7 +91,7 @@ export function TransactionsView({
   return (
     <div className="space-y-5">
       {/* Filter Bar */}
-      <div className="rounded-2xl bg-white p-4 border border-slate-200/80 shadow-xs space-y-3">
+      <div className="rounded-2xl glass-surface p-4 border border-slate-200/80 shadow-xs space-y-3">
         <div className="flex flex-wrap items-center gap-3">
           <div className="relative flex-1 min-w-[200px]">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
@@ -189,7 +189,7 @@ export function TransactionsView({
       </div>
 
       {/* Transactions Table */}
-      <div className="rounded-2xl bg-white border border-slate-200/80 shadow-xs overflow-hidden">
+      <div className="rounded-2xl glass-surface border border-slate-200/80 shadow-xs overflow-hidden">
         {filtered.length === 0 ? (
           <div className="p-12 text-center">
             <p className="text-sm text-slate-500">

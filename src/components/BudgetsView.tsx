@@ -153,7 +153,7 @@ export function BudgetsView({
   return (
     <div className="space-y-6">
       {/* Monthly Goal Form */}
-      <div className="rounded-2xl bg-white p-6 border border-slate-200/80 shadow-xs">
+      <div className="rounded-2xl glass-surface p-6 border border-slate-200/80 shadow-xs">
         <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
           <div className="flex items-center gap-2">
             <div className="rounded-xl bg-indigo-50 p-2 text-indigo-600">
@@ -258,7 +258,7 @@ export function BudgetsView({
       </div>
 
       {/* Category Budgets with Alerts */}
-      <div className="rounded-2xl bg-white p-6 border border-slate-200/80 shadow-xs space-y-4">
+      <div className="rounded-2xl glass-surface p-6 border border-slate-200/80 shadow-xs space-y-4">
         <div>
           <h3 className="text-base font-semibold text-slate-900">
             Presupuestos por Categoría de Gasto
@@ -362,7 +362,7 @@ export function BudgetsView({
 
       {/* Add Category & Income Categories */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="rounded-2xl bg-white p-6 border border-slate-200/80 shadow-xs">
+        <div className="rounded-2xl glass-surface p-6 border border-slate-200/80 shadow-xs">
           <h3 className="text-sm font-semibold text-slate-900 mb-3">
             Nueva Categoría
           </h3>
@@ -422,7 +422,7 @@ export function BudgetsView({
           </form>
         </div>
 
-        <div className="rounded-2xl bg-white p-6 border border-slate-200/80 shadow-xs">
+        <div className="rounded-2xl glass-surface p-6 border border-slate-200/80 shadow-xs">
           <h3 className="text-sm font-semibold text-slate-900 mb-3">
             Categorías de Ingresos ({incomeCategories.length})
           </h3>

@@ -269,15 +269,15 @@ export function AppShell() {
           className="pointer-events-none fixed inset-0 overflow-hidden z-0"
         >
           <div
-            className="absolute -top-32 right-[10%] h-[420px] w-[420px] rounded-full blur-3xl opacity-20 transition-colors duration-500"
+            className="absolute -top-28 right-[8%] h-[460px] w-[460px] rounded-full blur-3xl opacity-25 transition-colors duration-500"
             style={{ backgroundColor: primaryColor }}
           />
           <div
-            className="absolute top-[35%] -left-24 h-[360px] w-[360px] rounded-full blur-3xl opacity-15"
+            className="absolute top-[32%] -left-24 h-[400px] w-[400px] rounded-full blur-3xl opacity-20"
             style={{ backgroundColor: "#10b981" }}
           />
           <div
-            className="absolute -bottom-32 right-[25%] h-[380px] w-[380px] rounded-full blur-3xl opacity-15"
+            className="absolute -bottom-28 right-[22%] h-[420px] w-[420px] rounded-full blur-3xl opacity-20"
             style={{ backgroundColor: "#06b6d4" }}
           />
         </div>

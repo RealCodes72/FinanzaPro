@@ -309,7 +309,7 @@ export function OperationsView({
       {/* TAB 1: CASH CLOSING */}
       {subTab === "closing" && (
         <div className="space-y-6">
-          <div className="rounded-2xl bg-white p-6 border border-slate-200/80 shadow-xs space-y-5">
+          <div className="rounded-2xl glass-surface p-6 border border-slate-200/80 shadow-xs space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-base font-bold text-slate-900">
@@ -492,7 +492,7 @@ export function OperationsView({
           </div>
 
           {/* Closing History */}
-          <div className="rounded-2xl bg-white border border-slate-200/80 shadow-xs overflow-hidden">
+          <div className="rounded-2xl glass-surface border border-slate-200/80 shadow-xs overflow-hidden">
             <div className="px-5 py-4 border-b border-slate-100">
               <h3 className="text-sm font-bold text-slate-900">
                 Historial de Cierres de Caja
@@ -562,7 +562,7 @@ export function OperationsView({
       {subTab === "recurring" && (
         <div className="space-y-6">
           {/* Summary & 1-click Apply */}
-          <div className="rounded-2xl bg-white p-5 border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-4">
+          <div className="rounded-2xl glass-surface p-5 border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-4">
             <div className="flex flex-wrap items-center gap-6">
               <div>
                 <p className="text-[11px] font-semibold uppercase text-slate-500">
@@ -614,7 +614,7 @@ export function OperationsView({
           {/* Create Recurring Form */}
           <form
             onSubmit={handleAddRecurring}
-            className="rounded-2xl bg-white p-5 border border-slate-200/80 shadow-xs space-y-4"
+            className="rounded-2xl glass-surface p-5 border border-slate-200/80 shadow-xs space-y-4"
           >
             <h3 className="text-sm font-bold text-slate-900">
               Agregar Gasto o Ingreso Fijo Mensual
@@ -737,7 +737,7 @@ export function OperationsView({
           </form>
 
           {/* Recurring List */}
-          <div className="rounded-2xl bg-white border border-slate-200/80 shadow-xs overflow-hidden">
+          <div className="rounded-2xl glass-surface border border-slate-200/80 shadow-xs overflow-hidden">
             {recurring.length === 0 ? (
               <div className="p-10 text-center text-xs text-slate-500">
                 No tienes movimientos fijos configurados todavía. Agrega tu arriendo, internet o suscripciones arriba.

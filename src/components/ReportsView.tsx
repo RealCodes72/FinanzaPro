@@ -238,7 +238,7 @@ export function ReportsView({
   return (
     <div className="space-y-6">
       {/* Export Section */}
-      <div className="rounded-2xl bg-white p-6 border border-slate-200/80 shadow-xs space-y-4">
+      <div className="rounded-2xl glass-surface p-6 border border-slate-200/80 shadow-xs space-y-4">
         <div>
           <h2 className="text-base font-semibold text-slate-900">
             Exportar Reportes ({periodLabel})
@@ -303,7 +303,7 @@ export function ReportsView({
       </div>
 
       {/* Import Section */}
-      <div className="rounded-2xl bg-white p-6 border border-slate-200/80 shadow-xs space-y-4">
+      <div className="rounded-2xl glass-surface p-6 border border-slate-200/80 shadow-xs space-y-4">
         <div className="flex items-start justify-between gap-4 flex-wrap">
           <div>
             <h2 className="text-base font-semibold text-slate-900">

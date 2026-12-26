@@ -119,12 +119,12 @@ export function DashboardView({
       <div className="space-y-6 animate-pulse">
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
           {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-28 rounded-2xl bg-white border border-slate-200" />
+            <div key={i} className="h-28 rounded-2xl glass-surface border border-slate-200" />
           ))}
         </div>
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 h-80 rounded-2xl bg-white border border-slate-200" />
-          <div className="h-80 rounded-2xl bg-white border border-slate-200" />
+          <div className="lg:col-span-2 h-80 rounded-2xl glass-surface border border-slate-200" />
+          <div className="h-80 rounded-2xl glass-surface border border-slate-200" />
         </div>
       </div>
     );
@@ -501,7 +501,7 @@ export function DashboardView({
       {(stats.pendingCount > 0 || stats.ivaDebit > 0 || stats.ivaCredit > 0) && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {stats.pendingCount > 0 && (
-            <div className="rounded-2xl bg-white p-4 border border-amber-200/90 shadow-xs flex flex-wrap items-center justify-between gap-3">
+            <div className="rounded-2xl glass-surface p-4 border border-amber-200/90 shadow-xs flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <div className="rounded-xl bg-amber-50 p-2.5 text-amber-600">
                   <Clock className="h-5 w-5" />
@@ -530,7 +530,7 @@ export function DashboardView({
           )}
 
           {(stats.ivaDebit > 0 || stats.ivaCredit > 0) && (
-            <div className="rounded-2xl bg-white p-4 border border-indigo-200/80 shadow-xs flex flex-wrap items-center justify-between gap-3">
+            <div className="rounded-2xl glass-surface p-4 border border-indigo-200/80 shadow-xs flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <div className="rounded-xl bg-indigo-50 p-2.5 text-indigo-600">
                   <Receipt className="h-5 w-5" />
@@ -710,7 +710,7 @@ export function DashboardView({
       {/* Main Charts Row */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Dynamic Flow Bar Chart */}
-        <div className="lg:col-span-2 rounded-2xl bg-white p-5 border border-slate-200/80 shadow-xs">
+        <div className="lg:col-span-2 rounded-2xl glass-surface p-5 border border-slate-200/80 shadow-xs">
           <div className="flex items-center justify-between gap-3 flex-wrap mb-4">
             <div>
               <h3 className="text-base font-semibold text-slate-900">
@@ -805,7 +805,7 @@ export function DashboardView({
         </div>
 
         {/* Expense Breakdown Donut */}
-        <div className="rounded-2xl bg-white p-5 border border-slate-200/80 shadow-xs flex flex-col">
+        <div className="rounded-2xl glass-surface p-5 border border-slate-200/80 shadow-xs flex flex-col">
           <div className="mb-3">
             <h3 className="text-base font-semibold text-slate-900">
               Gastos por Categoría
@@ -875,7 +875,7 @@ export function DashboardView({
       </div>
 
       {/* Exact Period Breakdown Table */}
-      <div className="rounded-2xl bg-white border border-slate-200/80 shadow-xs overflow-hidden">
+      <div className="rounded-2xl glass-surface border border-slate-200/80 shadow-xs overflow-hidden">
         <div className="flex items-center justify-between flex-wrap gap-2 px-5 py-4 border-b border-slate-100">
           <div>
             <h3 className="text-sm font-semibold text-slate-900">{tableTitle}</h3>
@@ -977,7 +977,7 @@ export function DashboardView({
       {/* Goal Progress + Top Clients / Products / Payment Methods */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Monthly Goal Summary */}
-        <div className="rounded-2xl bg-white p-5 border border-slate-200/80 shadow-xs">
+        <div className="rounded-2xl glass-surface p-5 border border-slate-200/80 shadow-xs">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
               <Target className="h-4 w-4 text-indigo-600" />
@@ -1065,7 +1065,7 @@ export function DashboardView({
         </div>
 
         {/* Top Clients & Products */}
-        <div className="rounded-2xl bg-white p-5 border border-slate-200/80 shadow-xs space-y-4">
+        <div className="rounded-2xl glass-surface p-5 border border-slate-200/80 shadow-xs space-y-4">
           <div>
             <div className="flex items-center gap-2 mb-2.5">
               <Users className="h-4 w-4 text-emerald-600" />
@@ -1123,7 +1123,7 @@ export function DashboardView({
         </div>
 
         {/* Payment Methods */}
-        <div className="rounded-2xl bg-white p-5 border border-slate-200/80 shadow-xs">
+        <div className="rounded-2xl glass-surface p-5 border border-slate-200/80 shadow-xs">
           <div className="flex items-center gap-2 mb-4">
             <CreditCard className="h-4 w-4 text-violet-600" />
             <h3 className="text-sm font-semibold text-slate-900">
@@ -1169,7 +1169,7 @@ export function DashboardView({
       </div>
 
       {/* Recent Transactions */}
-      <div className="rounded-2xl bg-white border border-slate-200/80 shadow-xs overflow-hidden">
+      <div className="rounded-2xl glass-surface border border-slate-200/80 shadow-xs overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
           <h3 className="text-sm font-semibold text-slate-900">
             Movimientos del Período ({stats.rangeLabel})

@@ -274,7 +274,7 @@ export function SettingsView({
       )}
 
       {/* Logo & Identity */}
-      <div className="rounded-2xl bg-white p-6 border border-slate-200/80 shadow-xs space-y-5">
+      <div className="rounded-2xl glass-surface p-6 border border-slate-200/80 shadow-xs space-y-5">
         <div className="flex items-center gap-2">
           <ImageIcon className="h-5 w-5 text-slate-600" />
           <div>
@@ -501,7 +501,7 @@ export function SettingsView({
 
       {/* Account & Password */}
       {user && (
-        <div className="rounded-2xl bg-white p-6 border border-slate-200/80 shadow-xs space-y-4">
+        <div className="rounded-2xl glass-surface p-6 border border-slate-200/80 shadow-xs space-y-4">
           <div className="flex items-center justify-between flex-wrap gap-3">
             <div className="flex items-center gap-2">
               <Lock className="h-5 w-5 text-slate-600" />
@@ -590,7 +590,7 @@ export function SettingsView({
       )}
 
       {/* Cloud Data Management */}
-      <div className="rounded-2xl bg-white p-6 border border-slate-200/80 shadow-xs space-y-4">
+      <div className="rounded-2xl glass-surface p-6 border border-slate-200/80 shadow-xs space-y-4">
         <div>
           <h3 className="text-sm font-semibold text-slate-900">
             Gestión de Datos y Copias de Seguridad (Supabase)
