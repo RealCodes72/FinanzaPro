@@ -133,7 +133,10 @@ export function AppShell() {
       return;
     }
     setAnchorDate(getTodayISO());
-    Promise.all([fetch("/api/auth/me"), fetch("/api/settings")])
+    Promise.all([
+      fetch("/api/auth/me", { cache: "no-store" }),
+      fetch("/api/settings", { cache: "no-store" }),
+    ])
       .then(async ([authRes, setRes]) => {
         if (setRes.ok) {
           const s = await setRes.json();
@@ -160,8 +163,8 @@ export function AppShell() {
 
       const [setRes, dashRes, txRes, catRes, pmRes, clRes, prRes, supRes] =
         await Promise.all([
-          fetch("/api/settings"),
-          fetch(`/api/dashboard?${dashQuery}`),
+          fetch("/api/settings", { cache: "no-store" }),
+          fetch(`/api/dashboard?${dashQuery}`, { cache: "no-store" }),
           fetch(`/api/transactions?${txQuery}`),
           fetch("/api/categories"),
           fetch("/api/payment-methods"),

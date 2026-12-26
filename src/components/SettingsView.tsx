@@ -122,6 +122,19 @@ export function SettingsView({
     setBgColor(settings.bg_color || "#f8fafc");
   }, [settings]);
 
+  const colorSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const persistColors = (patch: Partial<AppSettings>) => {
+    if (colorSaveTimerRef.current) clearTimeout(colorSaveTimerRef.current);
+    colorSaveTimerRef.current = setTimeout(() => {
+      fetch("/api/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(patch),
+      }).catch(() => {});
+    }, 220);
+  };
+
   const updateColor = (
     field: "primary_color" | "sidebar_color" | "bg_color",
     val: string
@@ -130,6 +143,7 @@ export function SettingsView({
     if (field === "sidebar_color") setSidebarColor(val);
     if (field === "bg_color") setBgColor(val);
     onPreviewTheme({ [field]: val });
+    persistColors({ [field]: val });
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -162,14 +176,16 @@ export function SettingsView({
   };
 
   const handleResetColors = () => {
-    setPrimaryColor("#4f46e5");
-    setSidebarColor("#020617");
-    setBgColor("#f8fafc");
-    onPreviewTheme({
+    const defaults = {
       primary_color: "#4f46e5",
       sidebar_color: "#020617",
-      bg_color: "#f8fafc",
-    });
+      bg_color: "#f4f7ff",
+    };
+    setPrimaryColor(defaults.primary_color);
+    setSidebarColor(defaults.sidebar_color);
+    setBgColor(defaults.bg_color);
+    onPreviewTheme(defaults);
+    persistColors(defaults);
   };
 
   const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
