@@ -65,8 +65,8 @@ export default function ResetPasswordPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
-      <div className="w-full max-w-md rounded-3xl bg-white p-8 shadow-xl border border-slate-200/80 space-y-6">
+    <div className="min-h-screen bg-[#f4f7ff] friendly-mesh-bg flex items-center justify-center p-4">
+      <div className="w-full max-w-md rounded-3xl glass-surface p-8 shadow-xl border border-white/80 space-y-6">
         <div className="text-center space-y-2">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-600 shadow-sm">
             <KeyRound className="h-7 w-7 text-white" />

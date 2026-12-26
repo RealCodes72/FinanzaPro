@@ -84,7 +84,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   logo_url: "",
   primary_color: "#4f46e5",
   sidebar_color: "#020617",
-  bg_color: "#f8fafc",
+  bg_color: "#f4f7ff",
 };
 
 function isLightColor(hex: string): boolean {
@@ -260,8 +260,8 @@ export function AppShell() {
   return (
     <LayoutGroup>
       <div
-        className="min-h-screen flex transition-colors duration-300 relative overflow-x-hidden"
-        style={{ backgroundColor: settings.bg_color || "#f8fafc" }}
+        className="min-h-screen flex transition-colors duration-300 relative overflow-x-hidden friendly-mesh-bg"
+        style={{ backgroundColor: settings.bg_color || "#f4f7ff" }}
       >
         {/* Ambient Expressive Glow Blobs behind frosted glass */}
         <div
@@ -269,16 +269,16 @@ export function AppShell() {
           className="pointer-events-none fixed inset-0 overflow-hidden z-0"
         >
           <div
-            className="absolute -top-28 right-[8%] h-[460px] w-[460px] rounded-full blur-3xl opacity-25 transition-colors duration-500"
+            className="absolute -top-28 right-[8%] h-[480px] w-[480px] rounded-full blur-3xl opacity-25 transition-colors duration-500"
             style={{ backgroundColor: primaryColor }}
           />
           <div
-            className="absolute top-[32%] -left-24 h-[400px] w-[400px] rounded-full blur-3xl opacity-20"
-            style={{ backgroundColor: "#10b981" }}
+            className="absolute top-[30%] -left-24 h-[420px] w-[420px] rounded-full blur-3xl opacity-25"
+            style={{ backgroundColor: "#34d399" }}
           />
           <div
-            className="absolute -bottom-28 right-[22%] h-[420px] w-[420px] rounded-full blur-3xl opacity-20"
-            style={{ backgroundColor: "#06b6d4" }}
+            className="absolute -bottom-28 right-[20%] h-[440px] w-[440px] rounded-full blur-3xl opacity-25"
+            style={{ backgroundColor: "#fbbf24" }}
           />
         </div>
 

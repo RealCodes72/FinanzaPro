@@ -46,12 +46,12 @@ const SIDEBAR_PRESETS = [
 ];
 
 const BG_PRESETS = [
-  { name: "Gris Suave", hex: "#f8fafc" },
-  { name: "Blanco Puro", hex: "#ffffff" },
-  { name: "Crema", hex: "#faf8f5" },
-  { name: "Menta", hex: "#f0fdf4" },
-  { name: "Hielo", hex: "#f0f9ff" },
-  { name: "Lavanda", hex: "#f5f3ff" },
+  { name: "Amanecer Suave", hex: "#f4f7ff" },
+  { name: "Crema Cálida", hex: "#fdf8f2" },
+  { name: "Menta Serena", hex: "#eefbf5" },
+  { name: "Brisa Océano", hex: "#eef7ff" },
+  { name: "Lavanda Pastel", hex: "#f6f2ff" },
+  { name: "Gris Neutro", hex: "#f8fafc" },
 ];
 
 export function SettingsView({

@@ -110,8 +110,8 @@ export function AuthScreen({
 
   return (
     <div
-      className="min-h-screen flex items-center justify-center p-4"
-      style={{ backgroundColor: settings.bg_color || "#f8fafc" }}
+      className="min-h-screen flex items-center justify-center p-4 friendly-mesh-bg"
+      style={{ backgroundColor: settings.bg_color || "#f4f7ff" }}
     >
       <div className="w-full max-w-md rounded-3xl glass-surface p-8 shadow-xl border border-slate-200/80 space-y-6">
         {/* Brand Header */}
