@@ -275,7 +275,7 @@ export function AiAssistantView({
         <div className="p-5 space-y-4 max-h-[460px] overflow-y-auto">
           {messages.length === 0 ? (
             <p className="text-center text-xs text-slate-400 py-8">
-              Elige una pregunta rápida arriba o escribe cualquier consulta sobre tus finanzas.
+              Elige una pregunta rápida arriba o consulta sobre tus finanzas, problemas del negocio o cómo usar FinanzaPro.
             </p>
           ) : (
             messages.map((m, idx) => (
@@ -328,7 +328,7 @@ export function AiAssistantView({
         >
           <input
             type="text"
-            placeholder="Ej: ¿Cómo puedo reducir mis gastos este mes?"
+            placeholder="Ej: ¿Cómo puedo reducir mis gastos o mejorar mi margen este mes?"
             value={input}
             onChange={(e) => setInput(e.target.value)}
             disabled={sending}
