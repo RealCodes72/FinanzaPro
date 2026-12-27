@@ -1,7 +1,11 @@
-import { NextRequest, NextResponse } from "next/server";
+import { connection, NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { getSupabase, seedUserDefaults, seedUserDemoData } from "@/lib/supabase";
 import { requireTenant } from "@/lib/tenant";
+
+const NO_STORE_HEADERS = {
+  "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+};
 
 const DEFAULT_MAP: Record<string, string> = {
   business_name: "Mi Emprendimiento",
@@ -14,10 +18,11 @@ const DEFAULT_MAP: Record<string, string> = {
 };
 
 export async function GET() {
+  await connection();
   try {
     const user = await getCurrentUser();
     if (!user) {
-      return NextResponse.json(DEFAULT_MAP);
+      return NextResponse.json(DEFAULT_MAP, { headers: NO_STORE_HEADERS });
     }
 
     const sb = getSupabase();
@@ -32,12 +37,12 @@ export async function GET() {
         map[r.key] = r.value;
       }
     }
-    return NextResponse.json(map);
+    return NextResponse.json(map, { headers: NO_STORE_HEADERS });
   } catch (error) {
     console.error("GET /api/settings error:", error);
     return NextResponse.json(
       { error: "Error al cargar configuración" },
-      { status: 500 }
+      { status: 500, headers: NO_STORE_HEADERS }
     );
   }
 }
